@@ -1,0 +1,16 @@
+[Unit]
+Description=Raspberry Pi Compose services
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/thomas/raspberry-pi
+Environment=PATH=/home/thomas/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=GIT_TERMINAL_PROMPT=0
+ExecStartPre=/usr/bin/git pull
+ExecStart=/usr/bin/podman compose -f /home/thomas/raspberry-pi/compose.yaml up -d
+RemainAfterExit=yes
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
