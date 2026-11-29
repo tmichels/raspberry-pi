@@ -23,12 +23,8 @@ systemctl --user enable compose.service
 sudo reboot
 ```
 
-Na de herstart voert de service eerst `git pull` uit in
-`/home/thomas/raspberry-pi` en daarna `podman compose -f
-/home/thomas/raspberry-pi/compose.yaml up -d`, zonder SSH-login. Als de pull
-mislukt, wordt Compose niet gestart en probeert systemd de service opnieuw te
-starten.
-
+Na de herstart voert de service het script
+`/home/thomas/raspberry-pi/compose-service/start.sh` uit.
 Controleer na het inloggen de status of bekijk de log:
 
 ```sh
