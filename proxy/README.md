@@ -101,9 +101,9 @@ map wilt.
 Start de proxy samen met de andere services via de
 [root-README](../README.md#applicaties-starten-met-podman-compose). De service
 gebruikt `network_mode: host`, zodat Nginx de loopbackpoorten van de frontend
-en Keycloak bereikt en het echte client-IP ziet. Navidrome draait als aparte
-stack en moet op `127.0.0.1:4533` bereikbaar zijn. Er is geen poortpublicatie
-nodig.
+en Keycloak bereikt en het echte client-IP ziet. Navidrome draait in dezelfde
+Compose-configuratie en is bereikbaar op `127.0.0.1:4533`. Voor de proxy is
+geen poortpublicatie nodig.
 
 Als je alleen de proxy wilt controleren of herstarten, gebruik Compose vanuit
 de repositoryroot. Controleer eerst of poorten 80 en 443 vrij zijn:

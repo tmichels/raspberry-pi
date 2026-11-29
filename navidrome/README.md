@@ -1,8 +1,8 @@
 # Navidrome
 
 Navidrome biedt de muziekcollectie op de Raspberry Pi aan via een webspeler.
-Het draait als een zelfstandige stack met rootless Podman Compose, los van
-de overige services in dit project.
+Het draait samen met de overige services via de Compose-configuratie in de
+root van dit project.
 
 ## Configuratie
 
@@ -17,10 +17,10 @@ luisteren vereist een Navidrome-account.
 
 ## Starten
 
-Voer op de Pi in deze map uit:
+Voer op de Pi vanuit de repositoryroot uit:
 
 ```sh
-podman-compose up -d
+podman-compose up -d navidrome
 ```
 
 Gebruik dit commando ook na een wijziging aan de Compose-instellingen:

@@ -48,6 +48,18 @@ services:
     networks:
       - pi-app
 
+  navidrome:
+    image: docker.io/navidrome/navidrome:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4533:4533"
+    environment:
+      ND_ENABLESHARING: "false"
+      ND_BASEURL: "/stream"
+    volumes:
+      - navidrome-data:/data
+      - "/home/thomas/muziek:/music:ro"
+
   pi-proxy:
     image: docker.io/library/nginx:1.28
     container_name: pi-proxy
@@ -65,6 +77,8 @@ volumes:
     name: keycloak-data
   pi-backend-data:
     name: pi-backend-data
+  navidrome-data:
+    name: navidrome_navidrome-data
 
 networks:
   pi-app:
