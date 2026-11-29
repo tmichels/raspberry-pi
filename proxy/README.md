@@ -10,11 +10,10 @@ de proxy controleert.
 |-----------------------------------|------------------------------|
 | `https://pi.thomasmichels.nl`     | Frontend op `127.0.0.1:8081` |
 | `https://login.thomasmichels.nl`  | Keycloak op `127.0.0.1:9000` |
-| `https://thomasmichels.nl/muziek/` | Navidrome op `127.0.0.1:4533` |
+| `https://thomasmichels.nl/stream/` | Navidrome op `127.0.0.1:4533` |
 
 Nginx stuurt HTTP-verzoeken met status 308 door naar HTTPS op hetzelfde domein.
-`/muziek` wordt doorgestuurd naar `/muziek/`. Andere paden op
-`thomasmichels.nl` geven bewust 404. De backend wordt
+`/stream` wordt doorgestuurd naar `/stream/`. De backend wordt
 via de frontend gebruikt en heeft geen proxyroute.
 
 ## Namen en certificaat
@@ -142,23 +141,23 @@ curl -I http://pi.thomasmichels.nl
 curl -I http://login.thomasmichels.nl
 curl -I https://pi.thomasmichels.nl
 curl -I https://login.thomasmichels.nl
-curl -I http://thomasmichels.nl/muziek
-curl -I https://thomasmichels.nl/muziek
-curl -I https://thomasmichels.nl/muziek/
+curl -I http://thomasmichels.nl/stream
+curl -I https://thomasmichels.nl/stream
+curl -I https://thomasmichels.nl/stream/
 ```
 
 Voor HTTP verwacht je status 308 en een `Location` met de HTTPS-URL. Gebruik
 geen `-k` (`--insecure`): daarmee slaat curl de certificaatcontrole over.
 Bekijk proxylogs met `podman logs pi-proxy`.
 
-Voor `http://thomasmichels.nl/muziek` verwacht je een redirect naar
-`https://thomasmichels.nl/muziek`, niet naar het subdomein `pi`.
-De HTTPS-route zonder afsluitende slash geeft vervolgens 308 naar `/muziek/`.
+Voor `http://thomasmichels.nl/stream` verwacht je een redirect naar
+`https://thomasmichels.nl/stream`, niet naar het subdomein `pi`.
+De HTTPS-route zonder afsluitende slash geeft vervolgens 308 naar `/stream/`.
 Geeft die route 404, controleer dan met `podman-compose exec pi-proxy nginx -T`
 of de container de HTTPS-server voor `thomasmichels.nl` en de
-`location = /muziek` bevat. Herlaad daarna Nginx zoals hierboven.
+`location = /stream` bevat. Herlaad daarna Nginx zoals hierboven.
 Een eerder ontvangen 308 kan in de browser gecachet zijn; open dan direct
-`https://thomasmichels.nl/muziek/`.
+`https://thomasmichels.nl/stream/`.
 
 ## Onderhoud
 
