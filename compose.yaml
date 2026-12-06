@@ -31,6 +31,8 @@ services:
       - PI_COMMANDS_DIRECTORY=/data
     volumes:
       - pi-backend-data:/data
+      - /var/log/journal/20b4df9472214714ba7cc818f04aef31:/pi-journal:ro
+    group_add: ["keep-groups"]
     networks:
       - pi-app
 

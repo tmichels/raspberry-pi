@@ -27,6 +27,28 @@ De backend draait als rootless Compose-service `pi-backend`; de
 verbinding met Keycloak en de frontend. Start of bouw alle services volgens
 de [root-README](../README.md#applicaties-starten-met-podman-compose).
 
+## Journallogs
+
+De backend-image bevat `journalctl`. In de runtime-container staat
+`PI_JOURNAL_DIRECTORY` standaard op `/pi-journal`, het pad waar Compose de
+journals van de Pi deelt. Stel deze environment variabele in op een ander pad
+als de journals elders gemount zijn. Als de variabele ontbreekt of leeg is,
+gebruikt `journalctl` zijn standaard journal.
+
+Mogelijk heeft de containergebruiker geen rechten om de journal te bekijken.
+Voeg in dat geval de Pi-gebruiker toe aan de groep `systemd-journal` met
+`sudo usermod -aG systemd-journal thomas`. Vanuit de container kun je de laatste
+regels bekijken met
+`journalctl --directory=/pi-journal --no-pager -n 20 _SYSTEMD_USER_UNIT=button-listener.service _UID=1000`.
+
+Het beveiligde endpoint `GET /api/commands/journal/button-listener` voert
+`journalctl [--directory=<PI_JOURNAL_DIRECTORY>] --no-pager -n 20 -f _SYSTEMD_USER_UNIT=button-listener.service _UID=1000`
+uit. Het directoryargument wordt alleen toegevoegd als de variabele gevuld is;
+de UID is vast ingesteld op 1000. Het endpoint geeft
+SSE-events `start`, `line`, `exit` en `error` terug. De client moet een
+bearer-token meesturen, bijvoorbeeld via `fetch`. Er zijn maximaal vier
+gelijktijdige streams; daarna geeft het endpoint HTTP 503.
+
 ## Actie en API
 
 Zie [Swagger UI](https://pi.thomasmichels.nl/api/swagger-ui.html) en de gegenereerde [OpenAPI-specificatie](https://pi.thomasmichels.nl/api/v3/api-docs).

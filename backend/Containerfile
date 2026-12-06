@@ -7,6 +7,9 @@ RUN mvn -B -ntp clean package
 FROM docker.io/library/eclipse-temurin:27-jre
 ENV TZ=Europe/Amsterdam
 ENV JAVA_TOOL_OPTIONS=-Duser.timezone=Europe/Amsterdam
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends systemd \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 RUN groupadd --gid 10001 app \
     && useradd --uid 10001 --gid app --no-create-home app \
@@ -14,6 +17,7 @@ RUN groupadd --gid 10001 app \
     && chown app:app /data
 COPY --from=build /build/target/raspberry-pi-0.0.1-SNAPSHOT.jar app.jar
 ENV PI_COMMANDS_DIRECTORY=/data
+ENV PI_JOURNAL_DIRECTORY=/pi-journal
 USER 10001:10001
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

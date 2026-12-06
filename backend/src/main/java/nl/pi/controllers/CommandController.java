@@ -10,11 +10,16 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.RequiredArgsConstructor;
 import nl.pi.services.CommandService;
 import nl.pi.services.CommandResult;
+import nl.pi.services.journal.JournalStreamService;
+import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/api/commands")
@@ -37,6 +42,7 @@ public class CommandController {
     private static final String TOUCH_COMMAND = "touch \"$(date \"+%F %T\")\"";
 
     private final CommandService commandService;
+    private final JournalStreamService journalStreamService;
 
     @PostMapping(value = "/touch", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Maak een bestand met de huidige datum en tijd als naam",
@@ -45,5 +51,21 @@ public class CommandController {
                     schema = @Schema(type = "object"), examples = @ExampleObject(value = "{}"))))
     public CommandResult touch() {
         return commandService.execute(TOUCH_COMMAND);
+    }
+
+    @GetMapping(value = "/journal/button-listener", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "Volg de journalregels van de button-listener",
+            description = "Begint met de laatste 20 regels. Events heten start, line, exit of error.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "SSE-stream met journalregels.",
+                    content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE)),
+            @ApiResponse(responseCode = "503", description = "Het maximum aantal streams is bereikt.",
+                    content = @Content)
+    })
+    public ResponseEntity<SseEmitter> buttonListenerJournal() {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noCache())
+                .header("X-Accel-Buffering", "no")
+                .body(journalStreamService.stream());
     }
 }
