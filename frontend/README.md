@@ -5,6 +5,18 @@ Access tokens blijven in het geheugen en worden voor API-verzoeken zo nodig
 vernieuwd. De clientconfiguratie staat in de
 [Keycloak-handleiding](../keycloak/README.md).
 
+## Functies
+
+Na het inloggen toont het hoofdscherm de gebruikersnaam, de knop
+**TomTom Sync Log** en **Uitloggen**.
+
+**TomTom Sync Log** opent een volledig scherm voor het live volgen van de
+logs van `button-listener.service` (startend met de laatste 20 regels, zonder
+regelterugloop en met behoud van maximaal 2.000 regels). De gebruiker kan de
+stream **Stoppen**, **Opnieuw verbinden**, bij terugscrollen gepauzeerde
+regels tellen en met **Naar nieuwste** weer live volgen, of met **Terug** (of
+de browserterugknop) terugkeren naar het hoofdscherm.
+
 ## Lokaal starten
 
 Vereist Node.js 26 LTS met npm en een draaiende backend.
