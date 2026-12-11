@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getAccessToken } from './auth';
 import { JOURNAL_LOG_MESSAGES } from './journalLogMessages';
-import { SseParser } from './sseParser';
+import { SseParser, type SseEvent } from './sseParser';
 
 const JOURNAL_ENDPOINT = '/api/commands/journal/button-listener';
+const STREAM_START_DATA = 'Journalstream gestart';
+const STREAM_ERROR_DATA = 'Journalstream mislukt';
 const MAX_LINES = 2000;
 const BOTTOM_THRESHOLD_PX = 16;
 
@@ -235,7 +237,7 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
     const decoder = new TextDecoder('utf-8');
     const parser = new SseParser();
 
-    const failProtocol = () => {
+    const finish = (state: ConnectionState, message: string, alert: boolean) => {
       cancelScheduledFlush();
       flushPendingLines();
       activeSessionIdRef.current += 1;
@@ -243,9 +245,47 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
       reader.cancel().catch(() => undefined);
       readerRef.current = null;
       abortControllerRef.current = null;
-      setConnectionState('error');
-      setStatusMessage(JOURNAL_LOG_MESSAGES.errorProtocol);
-      setIsAlert(true);
+      setConnectionState(state);
+      setStatusMessage(message);
+      setIsAlert(alert);
+    };
+
+    // Geeft true terug zodra de stream is afgesloten.
+    const handleEvent = (evt: SseEvent): boolean => {
+      if (sessionId !== activeSessionIdRef.current || controller.signal.aborted) return true;
+
+      switch (evt.event) {
+        case 'start':
+          if (evt.data !== STREAM_START_DATA) {
+            finish('error', JOURNAL_LOG_MESSAGES.errorProtocol, true);
+            return true;
+          }
+          setConnectionState('live');
+          setStatusMessage(JOURNAL_LOG_MESSAGES.statusLive);
+          setIsAlert(false);
+          return false;
+        case 'line':
+          enqueueLine(evt.data, sessionId);
+          return false;
+        case 'exit': {
+          if (!/^-?\d+$/.test(evt.data)) {
+            finish('error', JOURNAL_LOG_MESSAGES.errorProtocol, true);
+            return true;
+          }
+          const exitCode = Number(evt.data);
+          finish('exited', JOURNAL_LOG_MESSAGES.statusExited(exitCode), exitCode !== 0);
+          return true;
+        }
+        case 'error':
+          if (evt.data !== STREAM_ERROR_DATA) {
+            finish('error', JOURNAL_LOG_MESSAGES.errorProtocol, true);
+          } else {
+            finish('error', JOURNAL_LOG_MESSAGES.errorStreamFailed, true);
+          }
+          return true;
+        default:
+          return false;
+      }
     };
 
     try {
@@ -253,128 +293,19 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
         const { done, value } = await reader.read();
         if (sessionId !== activeSessionIdRef.current || controller.signal.aborted) return;
 
-        if (done) {
-          const tail = decoder.decode();
-          if (tail) {
-            const events = parser.feed(tail);
-            for (const evt of events) {
-              if (sessionId !== activeSessionIdRef.current) return;
-              if (evt.event === 'line') {
-                enqueueLine(evt.data, sessionId);
-              } else if (evt.event === 'start') {
-                if (evt.data !== 'Journalstream gestart') {
-                  failProtocol();
-                  return;
-                }
-                setConnectionState('live');
-                setStatusMessage(JOURNAL_LOG_MESSAGES.statusLive);
-                setIsAlert(false);
-              } else if (evt.event === 'exit') {
-                if (!/^-?\d+$/.test(evt.data)) {
-                  failProtocol();
-                  return;
-                }
-                const exitCode = Number(evt.data);
-                cancelScheduledFlush();
-                flushPendingLines();
-                activeSessionIdRef.current += 1;
-                readerRef.current = null;
-                abortControllerRef.current = null;
-                setConnectionState('exited');
-                setStatusMessage(JOURNAL_LOG_MESSAGES.statusExited(exitCode));
-                setIsAlert(exitCode !== 0);
-                return;
-              } else if (evt.event === 'error') {
-                if (evt.data !== 'Journalstream mislukt') {
-                  failProtocol();
-                  return;
-                }
-                cancelScheduledFlush();
-                flushPendingLines();
-                activeSessionIdRef.current += 1;
-                readerRef.current = null;
-                abortControllerRef.current = null;
-                setConnectionState('error');
-                setStatusMessage(JOURNAL_LOG_MESSAGES.errorStreamFailed);
-                setIsAlert(true);
-                return;
-              }
-            }
-          }
-
-          cancelScheduledFlush();
-          flushPendingLines();
-          activeSessionIdRef.current += 1;
-          readerRef.current = null;
-          abortControllerRef.current = null;
-          setConnectionState('error');
-          setStatusMessage(JOURNAL_LOG_MESSAGES.errorDisconnected);
-          setIsAlert(true);
-          return;
+        const events = parser.feed(done ? decoder.decode() : decoder.decode(value, { stream: true }));
+        for (const evt of events) {
+          if (handleEvent(evt)) return;
         }
 
-        const chunk = decoder.decode(value, { stream: true });
-        const events = parser.feed(chunk);
-
-        for (const evt of events) {
-          if (sessionId !== activeSessionIdRef.current || controller.signal.aborted) return;
-
-          if (evt.event === 'start') {
-            if (evt.data !== 'Journalstream gestart') {
-              failProtocol();
-              return;
-            }
-            setConnectionState('live');
-            setStatusMessage(JOURNAL_LOG_MESSAGES.statusLive);
-            setIsAlert(false);
-          } else if (evt.event === 'line') {
-            enqueueLine(evt.data, sessionId);
-          } else if (evt.event === 'exit') {
-            if (!/^-?\d+$/.test(evt.data)) {
-              failProtocol();
-              return;
-            }
-            const exitCode = Number(evt.data);
-            cancelScheduledFlush();
-            flushPendingLines();
-            activeSessionIdRef.current += 1;
-            controller.abort();
-            reader.cancel().catch(() => undefined);
-            readerRef.current = null;
-            abortControllerRef.current = null;
-            setConnectionState('exited');
-            setStatusMessage(JOURNAL_LOG_MESSAGES.statusExited(exitCode));
-            setIsAlert(exitCode !== 0);
-            return;
-          } else if (evt.event === 'error') {
-            if (evt.data !== 'Journalstream mislukt') {
-              failProtocol();
-              return;
-            }
-            cancelScheduledFlush();
-            flushPendingLines();
-            activeSessionIdRef.current += 1;
-            controller.abort();
-            reader.cancel().catch(() => undefined);
-            readerRef.current = null;
-            abortControllerRef.current = null;
-            setConnectionState('error');
-            setStatusMessage(JOURNAL_LOG_MESSAGES.errorStreamFailed);
-            setIsAlert(true);
-            return;
-          }
+        if (done) {
+          finish('error', JOURNAL_LOG_MESSAGES.errorDisconnected, true);
+          return;
         }
       }
     } catch {
       if (sessionId !== activeSessionIdRef.current || controller.signal.aborted) return;
-      cancelScheduledFlush();
-      flushPendingLines();
-      activeSessionIdRef.current += 1;
-      readerRef.current = null;
-      abortControllerRef.current = null;
-      setConnectionState('error');
-      setStatusMessage(JOURNAL_LOG_MESSAGES.errorDisconnected);
-      setIsAlert(true);
+      finish('error', JOURNAL_LOG_MESSAGES.errorDisconnected, true);
     }
   }, [cancelScheduledFlush, cleanupStream, enqueueLine, flushPendingLines]);
 
