@@ -22,6 +22,16 @@ type ConnectionState =
   | 'error'
   | 'auth-error';
 
+interface Connection {
+  controller: AbortController;
+  reader: ReadableStreamDefaultReader<Uint8Array> | null;
+}
+
+function closeConnection(conn: Connection) {
+  conn.controller.abort();
+  conn.reader?.cancel().catch(() => undefined);
+}
+
 interface JournalLogViewProps {
   onBack: () => void;
 }
@@ -38,9 +48,8 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const outputRef = useRef<HTMLDivElement>(null);
 
-  const activeSessionIdRef = useRef(0);
-  const abortControllerRef = useRef<AbortController | null>(null);
-  const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
+  // De huidige verbinding; een verbinding is actief zolang ze hier staat.
+  const connectionRef = useRef<Connection | null>(null);
   const rafIdRef = useRef<number | null>(null);
   const pendingLinesRef = useRef<string[]>([]);
   const linesRef = useRef<LogEntry[]>([]);
@@ -58,21 +67,11 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
   }, []);
 
   const cleanupStream = useCallback(() => {
-    activeSessionIdRef.current += 1;
     cancelScheduledFlush();
     pendingLinesRef.current = [];
-
-    const controller = abortControllerRef.current;
-    abortControllerRef.current = null;
-    if (controller) {
-      controller.abort();
-    }
-
-    const reader = readerRef.current;
-    readerRef.current = null;
-    if (reader) {
-      reader.cancel().catch(() => undefined);
-    }
+    const conn = connectionRef.current;
+    connectionRef.current = null;
+    if (conn) closeConnection(conn);
   }, [cancelScheduledFlush]);
 
   const flushPendingLines = useCallback(() => {
@@ -122,12 +121,12 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
   }, []);
 
   const enqueueLine = useCallback(
-    (line: string, sessionId: number) => {
-      if (sessionId !== activeSessionIdRef.current) return;
+    (line: string, conn: Connection) => {
+      if (connectionRef.current !== conn) return;
       pendingLinesRef.current.push(line);
       if (rafIdRef.current === null) {
         rafIdRef.current = requestAnimationFrame(() => {
-          if (sessionId !== activeSessionIdRef.current) return;
+          if (connectionRef.current !== conn) return;
           flushPendingLines();
         });
       }
@@ -137,7 +136,10 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
 
   const startConnection = useCallback(async () => {
     cleanupStream();
-    const sessionId = activeSessionIdRef.current;
+    const conn: Connection = { controller: new AbortController(), reader: null };
+    connectionRef.current = conn;
+    const { controller } = conn;
+    const isActive = () => connectionRef.current === conn;
 
     linesRef.current = [];
     setLines([]);
@@ -161,17 +163,14 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
     try {
       token = await getAccessToken();
     } catch {
-      if (sessionId !== activeSessionIdRef.current) return;
+      if (!isActive()) return;
       setConnectionState('auth-error');
       setStatusMessage(JOURNAL_LOG_MESSAGES.errorSessionExpired);
       setIsAlert(true);
       return;
     }
 
-    if (sessionId !== activeSessionIdRef.current) return;
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
+    if (!isActive()) return;
 
     let response: Response;
     try {
@@ -184,14 +183,14 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
         signal: controller.signal,
       });
     } catch {
-      if (sessionId !== activeSessionIdRef.current || controller.signal.aborted) return;
+      if (!isActive()) return;
       setConnectionState('error');
       setStatusMessage(JOURNAL_LOG_MESSAGES.errorNetwork);
       setIsAlert(true);
       return;
     }
 
-    if (sessionId !== activeSessionIdRef.current || controller.signal.aborted) return;
+    if (!isActive()) return;
 
     if (response.status === 401) {
       setConnectionState('auth-error');
@@ -233,18 +232,15 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
     }
 
     const reader = response.body.getReader();
-    readerRef.current = reader;
+    conn.reader = reader;
     const decoder = new TextDecoder('utf-8');
     const parser = new SseParser();
 
     const finish = (state: ConnectionState, message: string, alert: boolean) => {
       cancelScheduledFlush();
       flushPendingLines();
-      activeSessionIdRef.current += 1;
-      controller.abort();
-      reader.cancel().catch(() => undefined);
-      readerRef.current = null;
-      abortControllerRef.current = null;
+      connectionRef.current = null;
+      closeConnection(conn);
       setConnectionState(state);
       setStatusMessage(message);
       setIsAlert(alert);
@@ -252,7 +248,7 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
 
     // Geeft true terug zodra de stream is afgesloten.
     const handleEvent = (evt: SseEvent): boolean => {
-      if (sessionId !== activeSessionIdRef.current || controller.signal.aborted) return true;
+      if (!isActive()) return true;
 
       switch (evt.event) {
         case 'start':
@@ -265,7 +261,7 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
           setIsAlert(false);
           return false;
         case 'line':
-          enqueueLine(evt.data, sessionId);
+          enqueueLine(evt.data, conn);
           return false;
         case 'exit': {
           if (!/^-?\d+$/.test(evt.data)) {
@@ -291,7 +287,7 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
     try {
       while (true) {
         const { done, value } = await reader.read();
-        if (sessionId !== activeSessionIdRef.current || controller.signal.aborted) return;
+        if (!isActive()) return;
 
         const events = parser.feed(done ? decoder.decode() : decoder.decode(value, { stream: true }));
         for (const evt of events) {
@@ -304,7 +300,7 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
         }
       }
     } catch {
-      if (sessionId !== activeSessionIdRef.current || controller.signal.aborted) return;
+      if (!isActive()) return;
       finish('error', JOURNAL_LOG_MESSAGES.errorDisconnected, true);
     }
   }, [cancelScheduledFlush, cleanupStream, enqueueLine, flushPendingLines]);
