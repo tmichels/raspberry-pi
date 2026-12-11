@@ -61,7 +61,6 @@ export default function App() {
 
   return (
     <main className="home-screen">
-      <h1>Raspberry Pi bediening</h1>
       <p>Ingelogd als {getUsername()}.</p>
       <div className="home-actions">
         <button ref={logButtonRef} type="button" onClick={handleOpenLogs}>

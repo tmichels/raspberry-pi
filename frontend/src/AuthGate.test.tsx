@@ -17,6 +17,7 @@ describe('Keycloak login gate', () => {
     vi.mocked(initializeAuth).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
     render(<AuthGate />);
     expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Raspberry Pi bediening' })).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('Inloggen via Keycloak...');
     finish(true);
     await waitFor(() => expect(screen.getByRole('button')).toBeDefined());

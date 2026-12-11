@@ -24,7 +24,6 @@ export default function AuthGate() {
 
   return (
     <main>
-      <h1>Raspberry Pi bediening</h1>
       <p role={error ? 'alert' : 'status'}>{error || 'Inloggen via Keycloak...'}</p>
     </main>
   );

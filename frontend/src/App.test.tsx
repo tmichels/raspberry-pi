@@ -32,7 +32,7 @@ describe('Raspberry Pi bediening', () => {
   it('shows the signed-in user, TomTom Sync Log button, and logout action', () => {
     render(<App />);
 
-    expect(screen.getByRole('heading', { name: 'Raspberry Pi bediening' })).toBeDefined();
+    expect(screen.queryByRole('heading', { name: 'Raspberry Pi bediening' })).toBeNull();
     expect(screen.getByText('Ingelogd als donna-user.')).toBeDefined();
     expect(screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.openButton })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
@@ -79,7 +79,7 @@ describe('Raspberry Pi bediening', () => {
     expect(backSpy).toHaveBeenCalledTimes(1);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Raspberry Pi bediening' })).toBeDefined();
+      expect(screen.queryByRole('heading', { name: 'Raspberry Pi bediening' })).toBeNull();
     });
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.openButton }),
@@ -91,7 +91,7 @@ describe('Raspberry Pi bediening', () => {
 
     fireEvent(window, new PopStateEvent('popstate'));
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Raspberry Pi bediening' })).toBeDefined();
+      expect(screen.queryByRole('heading', { name: 'Raspberry Pi bediening' })).toBeNull();
     });
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.openButton }),
