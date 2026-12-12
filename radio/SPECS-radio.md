@@ -60,10 +60,12 @@ roept het script niet aan en heeft het niet nodig om te draaien.
 | `models` | `Station` | Record met alle Radio Browser-velden; leest het Radio Browser-formaat in en dient als stationmodel in de eigen API. |
 | `models` | `RadioStatus` | Uitgaand statusobject met `state`, `station` en `title`. |
 
-- Constructor-injectie; `StationRepository` kiest een van de ontdekte
-  API-servers willekeurig, met een vaste keuze in tests.
+- Constructor-injectie; `StationRepository` probeert de API-servers in de
+  volgorde die de serverontdekking levert: willekeurig in productie, vast in tests.
 - `RadioService` kent geen HTTP- of mpv-details; deze zitten in de controller
   respectievelijk `MpvPlayer`.
+- Intern bevat `MpvPlayer` de afspeellogica, beheert `MpvProcessManager` het
+  proces, en verzorgt `MpvIpcConnection` de JSON-communicatie via de Unix-socket.
 - Er is één speler per applicatie. Een nieuw play- of stopverzoek breekt een
   lopende afspeelpoging af; zie [Verwerkingsflow](#verwerkingsflow).
 
@@ -435,7 +437,7 @@ Statuscodes en responsebodies staan bij de verwerkingsflows voor
   afgebroken verzoek eindigt met een fout en wijzigt de status daarna niet.
 - **`StationRepository`**: test DNS-ontdekking zonder live DNS, inclusief
   ontdubbelen en adressen zonder reverse-DNS-naam. Test met
-  `MockRestServiceServer` de servervolgorde met een vaste randombron, failover
+  `MockRestServiceServer` een vaste servervolgorde vanuit de serverontdekking, failover
   bij onder meer een lege array en onbruikbare `url_resolved`, uitputting van
   de serverlijst, URL, queryparameters en User-Agent. Test met een
   Jackson-fixture dat de volledige set velden, inclusief nullwaarden en

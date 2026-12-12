@@ -1,0 +1,142 @@
+package nl.pi.radio.services;
+
+import jakarta.annotation.PreDestroy;
+import lombok.extern.slf4j.Slf4j;
+import nl.pi.radio.config.RadioProperties;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+@Component
+@Slf4j
+public class MpvPlayer {
+
+    private final RadioProperties.Mpv properties;
+    private final MpvProcessManager processManager;
+
+    public MpvPlayer(RadioProperties properties, MpvProcessFactory processFactory, JsonMapper jsonMapper) {
+        this.properties = properties.mpv();
+        this.processManager = new MpvProcessManager(this.properties, processFactory, jsonMapper);
+    }
+
+    /**
+     * Laadt een stream en wacht maximaal de ingestelde stationdeadline tot mpv
+     * meldt dat de speler niet langer idle is.
+     */
+    public boolean play(String url) {
+        var session = processManager.startIfNeeded();
+        try {
+            if (loadAndWait(session, url)) {
+                return true;
+            }
+        } catch (MpvPlayerException exception) {
+            try {
+                stop(session);
+            } catch (MpvPlayerException stopException) {
+                exception.addSuppressed(stopException);
+            }
+            throw exception;
+        }
+        stop(session);
+        return false;
+    }
+
+    private boolean loadAndWait(MpvProcessManager.Session session, String url) {
+        long deadline = System.nanoTime() + properties.startTimeout().toNanos();
+        JsonNode loadResponse = session.send(List.of("loadfile", url, "replace"), remaining(deadline));
+        if (!isSuccess(loadResponse)) {
+            return false;
+        }
+
+        long remainingNanos;
+        while ((remainingNanos = deadline - System.nanoTime()) > 0) {
+            JsonNode idleResponse = session.send(List.of("get_property", "core-idle"),
+                    Duration.ofNanos(remainingNanos));
+            JsonNode data = idleResponse.get("data");
+            if (isSuccess(idleResponse) && data != null && data.isBoolean() && !data.asBoolean()) {
+                return true;
+            }
+            sleepUntilNextPoll(deadline);
+        }
+        return false;
+    }
+
+    public void stop() {
+        var session = processManager.current();
+        if (session != null) {
+            stop(session);
+        }
+    }
+
+    private void stop(MpvProcessManager.Session session) {
+        if (!session.isAlive()) {
+            return;
+        }
+        try {
+            if (isSuccess(session.send(List.of("stop"), properties.ipcTimeout()))) {
+                return;
+            }
+        } catch (MpvPlayerException exception) {
+            log.warn("mpv stop IPC failed; terminating owned process", exception);
+        }
+        processManager.terminate(session);
+    }
+
+    /**
+     * Vraagt de actuele mpv-titel op; ontbrekende en uitsluitend witruimte
+     * bevattende titels worden als null weergegeven.
+     */
+    public String mediaTitle() {
+        var session = processManager.current();
+        if (session == null) {
+            return null;
+        }
+        try {
+            JsonNode response = session.send(List.of("get_property", "media-title"), properties.ipcTimeout());
+            JsonNode data = response.get("data");
+            if (!isSuccess(response) || data == null || !data.isString()) {
+                return null;
+            }
+            String title = data.asString();
+            return title.isBlank() ? null : title;
+        } catch (MpvPlayerException exception) {
+            log.debug("Could not read mpv media-title", exception);
+            return null;
+        }
+    }
+
+    public boolean isRunning() {
+        return processManager.current() != null;
+    }
+
+    @PreDestroy
+    public void close() {
+        processManager.close();
+    }
+
+    private boolean isSuccess(JsonNode response) {
+        JsonNode error = response.get("error");
+        return error != null && "success".equals(error.asString());
+    }
+
+    private void sleepUntilNextPoll(long deadline) {
+        long remaining = deadline - System.nanoTime();
+        if (remaining <= 0) {
+            return;
+        }
+        try {
+            TimeUnit.NANOSECONDS.sleep(Math.min(remaining, TimeUnit.SECONDS.toNanos(1)));
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new MpvPlayerException("Interrupted while waiting for mpv", exception);
+        }
+    }
+
+    private Duration remaining(long deadline) {
+        return Duration.ofNanos(Math.max(1, deadline - System.nanoTime()));
+    }
+}
