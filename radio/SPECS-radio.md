@@ -57,8 +57,7 @@ roept het script niet aan en heeft het niet nodig om te draaien.
 | `services` | `MpvPlayer` | Start en bewaakt het mpv-proces en verstuurt IPC-commando's. |
 | `repositories` | `StationRepository` | Haalt een station op via de Radio Browser-API. |
 | `config` | `RadioProperties`, `SecurityConfig` | Configuratie en beveiliging. |
-| `models` | `RadioBrowserStation` | Record voor het JSON-responsemodel van Radio Browser. |
-| `models` | `Station` | Eigen API-model met alle Radio Browser-velden; bevat geen mpv-status. |
+| `models` | `Station` | Record met alle Radio Browser-velden; leest het Radio Browser-formaat in en dient als stationmodel in de eigen API. |
 | `models` | `RadioStatus` | Uitgaand statusobject met `state`, `station` en `title`. |
 
 - Constructor-injectie; `StationRepository` kiest een van de ontdekte
@@ -119,35 +118,30 @@ ook als de API-cliënt ze nog niet gebruikt.
 
 Radio Browser levert zelf geen officieel OpenAPI-contract voor deze API.
 
-- Definieer `RadioBrowserStation` als een handgeschreven Java-record in
+- Definieer `Station` als één handgeschreven Java-record in
   `nl.pi.radio.models`; er is geen lokaal OpenAPI-contract of
-  OpenAPI Generator-plugin voor de externe API nodig.
-- Map alle hieronder vermelde responsevelden met Jackson `@JsonProperty`
-  expliciet naar recordcomponenten in camelCase. Velden die ontbreken of door
-  Radio Browser als `null` worden teruggegeven blijven nullable; behoud ook
-  tijdstempels als strings.
+  OpenAPI Generator-plugin voor de externe API nodig. Hetzelfde record wordt
+  gebruikt voor het inlezen van Radio Browser en voor de eigen API-response.
+- Koppel de afwijkende Radio Browser-veldnamen met Jackson `@JsonAlias` aan
+  recordcomponenten in camelCase. Inlezen accepteert zo de snake_case-namen
+  van Radio Browser; de eigen API serialiseert alle velden in camelCase.
+  Velden die ontbreken of door Radio Browser als `null` worden teruggegeven
+  blijven nullable; behoud ook tijdstempels als strings.
 - De Java-typen voor numerieke velden zijn `Integer` voor gehele waarden en
   `Double` voor geografische waarden; `has_extended_info` is `Boolean`.
-- `Station` in de eigen API-response bevat dezelfde velden en waarden in
-  camelCase, ook als de interface ze nog niet toont. Voeg daarnaast de
-  mpv-programmatitel toe als `title` op het buitenste responseobject.
+- `station` in de eigen API-response bevat alle velden, ook als de interface ze
+  nog niet toont. Voeg daarnaast de mpv-programmatitel toe als `title` op het
+  buitenste responseobject.
 - `url_resolved` wordt intern doorgegeven als de stream-URL in de eigen API en
   aan mpv. `url` blijft ook als apart veld beschikbaar.
 - `StationRepository` verzorgt serverontdekking en failover en gebruikt
   `RestClient` voor de HTTP-aanroep. De eigen REST-API wordt apart gedocumenteerd
   met springdoc.
-- Definieer `Station` als handgeschreven Java-record in
-  `nl.pi.radio.models`. Gebruik exact dezelfde recordcomponenten, Java-types
-  en camelCase-namen als in `RadioBrowserStation`; radio-naamspecifieke velden
-  worden dus niet verkort in het eigen API-model.
 - Definieer `RadioStatus` als Java-record in `nl.pi.radio.models` met:
   `RadioState state`, `Station station` en `String title`. `RadioState` is een
-  enum met `STOPPED`, `LOADING` en `PLAYING`. Records scheiden daarmee de
-  externe Radio Browser-response van de eigen REST-API en staan daarnaast
-  slechts in-memory gebruik toe zonder verplichte database.
-- Map bij een stationkeuze `RadioBrowserStation` naar `Station`. Gebruik bij
-  ontbrekende velden `null`; zet numerieke, geografische en booleanvelden niet
-  onnodig om naar null-waardige of pseudo-lege waarden.
+  enum met `STOPPED`, `LOADING` en `PLAYING`.
+- Zet numerieke, geografische en booleanvelden niet om naar
+  vervangende standaardwaarden; ontbrekende waarden blijven `null`.
 
 | Radio Browser-veld | Recordcomponent | Java-type |
 |---|---|---|
@@ -445,8 +439,8 @@ Statuscodes en responsebodies staan bij de verwerkingsflows voor
   bij onder meer een lege array en onbruikbare `url_resolved`, uitputting van
   de serverlijst, URL, queryparameters en User-Agent. Test met een
   Jackson-fixture dat de volledige set velden, inclusief nullwaarden en
-  numerieke/booleanvelden, correct naar `RadioBrowserStation` en het eigen
-  API-model wordt gemapt.
+  numerieke/booleanvelden, correct naar `Station` wordt ingelezen en in
+  camelCase wordt geserialiseerd.
 - **`MpvPlayer`**: met een nep-IPC-server op een tijdelijke Unix-socket de
   verstuurde JSON-berichten, de eerste poll direct na bevestiging en het
   verstrijken van de stationdeadline tijdens wachten op IPC. Test opstart-

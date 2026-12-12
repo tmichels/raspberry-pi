@@ -25,11 +25,11 @@ Maak `radio/pom.xml`, de Spring Boot-hoofdklasse in `nl.pi.radio` en
 uit de specs over. Bind `RadioProperties` aan prefix `radio` met de opgegeven
 defaults. Gebruik de lokaal geïnstalleerde Java 27 en Maven.
 
-Maak de records `RadioBrowserStation`, `Station` en `RadioStatus`, plus de enum
-`RadioState`. Map externe JSON-veldnamen expliciet en behoud alle veldwaarden,
-inclusief `null`, bij omzetting naar `Station`. Dek de volledige mapping af met
-een JSON-fixture. **Klaar als:** het zelfstandige Maven-project bouwt en de
-fixturetest het externe en eigen model controleert.
+Maak de records `Station` en `RadioStatus`, plus de enum `RadioState`.
+`Station` leest de snake_case-velden van Radio Browser in via `@JsonAlias` en
+serialiseert in camelCase; behoud alle veldwaarden, inclusief `null`. Dek de
+volledige mapping af met een JSON-fixture. **Klaar als:** het zelfstandige Maven-project bouwt en de
+fixturetest het inlezen en serialiseren van `Station` controleert.
 
 ## 3. Radio Browser en mpv als aparte componenten
 
