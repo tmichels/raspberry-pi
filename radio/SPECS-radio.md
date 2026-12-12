@@ -75,12 +75,17 @@ roept het script niet aan en heeft het niet nodig om te draaien.
 
 | Property | Standaard | Betekenis |
 |---|---|---|
+| `radio.play-timeout` | `45s` | Totale tijdslimiet voor de verwerking van één geldig `play`-verzoek, inclusief opruimen. |
 | `radio.browser.discovery-host` | `all.api.radio-browser.info` | DNS-hostnaam voor ontdekking van beschikbare Radio Browser-servers. |
 | `radio.browser.user-agent` | `pi-radio/0.0.1` | User-Agent-header, door Radio Browser aangeraden. |
+| `radio.browser.discovery-timeout` | `5s` | Maximale duur van één volledige serverontdekking, inclusief reverse DNS. |
+| `radio.browser.request-timeout` | `5s` | Maximale duur van één HTTPS-aanvraag per server, inclusief verbinden en lezen. |
 | `radio.mpv.executable` | `mpv` | Pad naar mpv. |
 | `radio.mpv.socket-path` | `/tmp/mpv-radio.sock` | Pad van de IPC-socket. |
 | `radio.mpv.audio-device` | leeg | Waarde voor `--audio-device`; leeg betekent mpv-standaard. |
-| `radio.mpv.start-timeout` | `5s` | Maximale wachttijd per gekozen station tot het speelt. |
+| `radio.mpv.process-start-timeout` | `5s` | Maximale duur van het opstarten van mpv en wachten op een bereikbare IPC-socket. |
+| `radio.mpv.start-timeout` | `5s` | Maximale duur per station vanaf het versturen van `loadfile`, inclusief wachten op IPC tijdens die poging. |
+| `radio.mpv.ipc-timeout` | `2s` | Maximale wachttijd per IPC-commando buiten de laadpoging, bijvoorbeeld `stop` of `media-title`. |
 
 Beveiliging gebruikt dezelfde instellingen als de backend:
 `spring.security.oauth2.resourceserver.jwt.issuer-uri=https://login.thomasmichels.nl/realms/donna`
@@ -95,15 +100,20 @@ User-Agent: {user-agent}
 
 Ontdek vóór de aanvraag de beschikbare servers via DNS-lookup van
 `radio.browser.discovery-host`. Voer voor de gevonden IP-adressen reverse-DNS
-lookups uit en gebruik de gevonden hostnamen voor HTTPS. Randomiseer de
-serverlijst en probeer de servers in die volgorde. Als een aanvraag mislukt,
-probeer de volgende server; gebruik geen vast ingestelde server zoals `de1`.
-De API kiest met `order=random` een willekeurig station, zodat de applicatie
-geen willekeurige offset hoeft te berekenen. De response is een JSON-array; het
-eerste element wordt gebruikt. Een lege array betekent dat er geen station
-beschikbaar is en wordt als fout teruggegeven. Leg alle velden van het
-Radio Browser-station vast, ook velden die nu nog niet door de interface
-worden getoond.
+lookups uit binnen de `discovery-timeout`. Sla adressen zonder reverse-DNS-naam
+over, ontdubbel de hostnamen en probeer ze elk eenmaal in willekeurige volgorde
+via HTTPS. Gebruik geen vast ingestelde fallbackserver zoals `de1`.
+
+De API kiest met `order=random` een willekeurig station; de applicatie berekent
+geen offset. Gebruik het eerste station uit de JSON-array. Probeer de volgende
+server bij een netwerkfout, een `request-timeout`, een niet-succesvolle
+HTTP-status, ongeldige JSON, een lege array of een station met ontbrekende,
+lege of blanco `url_resolved`. Val niet terug op `url`. Pas een bruikbaar
+station telt als afspeelpoging. Houd niet bij welke stations eerder in
+hetzelfde verzoek zijn geprobeerd: een herhaling telt als gewone poging.
+Als er geen servers beschikbaar zijn of geen server een bruikbaar station
+levert, mislukt `play`. Leg alle velden van het Radio Browser-station vast,
+ook als de API-cliënt ze nog niet gebruikt.
 
 ### Radio Browser-responsemodel
 
@@ -123,9 +133,9 @@ Radio Browser levert zelf geen officieel OpenAPI-contract voor deze API.
   mpv-programmatitel toe als `title` op het buitenste responseobject.
 - `url_resolved` wordt intern doorgegeven als de stream-URL in de eigen API en
   aan mpv. `url` blijft ook als apart veld beschikbaar.
-- De `RestClient` verzorgt de HTTP-aanroep en dynamische
-  serverontdekking/failover. De OpenAPI-documentatie van de eigen REST-API
-  blijft ongewijzigd.
+- `StationRepository` verzorgt serverontdekking en failover en gebruikt
+  `RestClient` voor de HTTP-aanroep. De eigen REST-API wordt apart gedocumenteerd
+  met springdoc.
 - Definieer `Station` als handgeschreven Java-record in
   `nl.pi.radio.models`. Gebruik exact dezelfde recordcomponenten, Java-types
   en camelCase-namen als in `RadioBrowserStation`; radio-naamspecifieke velden
@@ -184,7 +194,9 @@ Radio Browser levert zelf geen officieel OpenAPI-contract voor deze API.
 - `MpvPlayer` start mpv bij het eerste afspeelverzoek als het proces nog niet
   draait (equivalent van `mocp -S`), met:
   `mpv --idle=yes --no-video --no-terminal --input-ipc-server=<socket-path> [--audio-device=<audio-device>]`.
-- Na het starten wacht `MpvPlayer` tot de socket bereikbaar is.
+- `MpvPlayer` wacht binnen `process-start-timeout` tot de socket bereikbaar is.
+  Een al bestaand socketpad krijgt geen aparte afhandeling; als mpv niet
+  bereikbaar wordt, geldt de normale opstartfout.
 - Commando's en properties via IPC (één JSON-bericht per regel):
 
 | Actie | IPC-bericht |
@@ -199,17 +211,22 @@ Radio Browser levert zelf geen officieel OpenAPI-contract voor deze API.
   witruimte bestaande string bevat, wordt in `RadioStatus.title` `null`
   teruggegeven. Een normaal niet-leeg resultaat wordt zonder extra transformatie
   behouden. Bij `STOPPED` en `LOADING` wordt nooit een titel opgevraagd en blijft
-  `title` `null`.
-- Wachten tot het station speelt (equivalent van de `while`-lus in het script):
-  controleer elke seconde `core-idle`, tot `false` of tot `start-timeout`
-  verstreken is.
-- Als het station na vijf seconden nog niet speelt, stop deze laadpoging en
-  kies een ander willekeurig station. Probeer maximaal vijf stations per
-  afspeelverzoek, inclusief het eerste station. Zodra een station speelt,
-  worden geen verdere stations geprobeerd.
-- Speelt ook het vijfde station niet binnen vijf seconden, stop de laatste
-  laadpoging en geef een fout terug. De speler blijft daarna `STOPPED`; een
-  mislukte poging mag niet later alsnog gaan afspelen.
+  `title` `null`. IPC-fouten bij het ophalen van de titel krijgen geen aparte
+  afhandeling.
+- De deadline per station begint bij het versturen van `loadfile`. Zodra mpv
+  dit bevestigt, controleert `MpvPlayer` meteen `core-idle` en daarna elke
+  seconde, totdat `false` is ontvangen of de deadline is bereikt. Wachten op
+  IPC telt mee; begin geen controle op of na de deadline.
+- Speelt het station niet op tijd, stop de laadpoging en kies bij voldoende
+  resterende tijd een ander willekeurig station. Probeer maximaal vijf
+  stations. Een bezette geluidskaart wordt niet apart herkend en telt als een
+  gewone mislukte afspeelpoging. Zodra een station speelt, worden geen verdere
+  stations geprobeerd.
+- Wacht bij `stop` op bevestiging van mpv. Blijft die uit, beëindig dan alleen
+  het eigen mpv-proces en wacht begrensd op procesbeëindiging. Bij `play`
+  beëindigt een niet-bevestigde `stop` het verzoek met een fout; probeer in
+  datzelfde verzoek geen nieuw station. Een mislukte of afgebroken poging
+  mag niet later alsnog afspelen.
 - Als het mpv-proces onverwacht stopt, log dit en zet de status op `STOPPED`,
   met `station` en `title` op `null`. Herstart mpv niet automatisch en hervat
   het vorige station niet. Start mpv pas bij een nieuw afspeelverzoek; status
@@ -224,10 +241,11 @@ access token. Swagger UI (`/api/swagger-ui.html`) en de OpenAPI-specificatie
 
 ### `POST /api/radio/play`
 
-Kiest een willekeurig station, stopt een eventueel lopend station, start het
-nieuwe station en wacht maximaal vijf seconden per station tot het speelt.
-Zo nodig wordt een ander station gekozen, met maximaal vijf stations per
-verzoek. Alleen zodra een station speelt volgt HTTP 200:
+Stopt een eventueel lopend station, kiest en laadt een willekeurig station en
+wacht standaard maximaal vijf seconden per station tot het speelt. Zo nodig
+wordt een ander station gekozen, tot maximaal vijf stations binnen de totale
+tijdslimiet van standaard 45 seconden. Alleen zodra een station speelt volgt
+HTTP 200:
 
 ```json
 {
@@ -249,13 +267,17 @@ Dit is een verkort voorbeeld: `station` bevat alle velden uit de tabel onder
 
 ### `POST /api/radio/stop`
 
-Stopt het afspelen. Response HTTP 204. Stoppen terwijl niets speelt is geen fout.
+Stopt het afspelen. HTTP 204 volgt als mpv `stop` bevestigt of als het eigen
+mpv-proces niet meer draait. Stoppen terwijl niets speelt is geen fout.
+Kan de applicatie het stoppen of het einde van het proces niet bevestigen,
+dan volgt HTTP 500.
 
 ### `GET /api/radio/status`
 
-Response HTTP 200 met dezelfde structuur als bij `play`. `title` wordt bij
-iedere aanvraag opnieuw bij mpv opgevraagd, zodat een gewijzigde
-programmatitel zichtbaar is.
+Response HTTP 200 met dezelfde structuur als bij `play`. Bij `PLAYING`
+wordt `title` bij iedere aanvraag opnieuw bij mpv opgevraagd, zodat een
+gewijzigde programmatitel zichtbaar is. Het natuurlijke einde van een stream
+terwijl mpv blijft draaien krijgt geen aparte afhandeling.
 
 | `state` | Betekenis | `station` en `title` |
 |---|---|---|
@@ -283,8 +305,8 @@ tussentijdse response.
 3. `RadioService` breekt een eventueel lopende afspeelpoging van een eerder
    play-verzoek af; dat eerdere verzoek krijgt HTTP 409 (zie
    [Gelijktijdige verzoeken](#gelijktijdige-verzoeken)).
-4. Als er een station speelt, stuurt `MpvPlayer` `stop`. De status wordt
-   `LOADING`, zonder station.
+4. De status wordt `LOADING`, zonder station. Als mpv al een station afspeelt
+   of laadt, stopt `MpvPlayer` dit volgens de stopprocedure.
 5. `MpvPlayer` start mpv als het proces niet draait en wacht tot de
    IPC-socket bereikbaar is.
 6. Per poging (maximaal vijf):
@@ -292,19 +314,29 @@ tussentijdse response.
       willekeurige volgorde en haalt één willekeurig station op.
    2. Het station wordt als huidig station vastgelegd (status `LOADING`) en
       gelogd in het formaat `naam | landcode languagecodes | homepage`.
-   3. `MpvPlayer` stuurt `loadfile <url_resolved> replace`.
-   4. `MpvPlayer` vraagt elke seconde `core-idle` op, maximaal vijf seconden.
-   5. Speelt het station: ga naar stap 7. Zo niet: stuur `stop`, log de
-      mislukte poging en start de volgende poging.
-   6. Een herkende fout bij het openen van de geluidskaart beëindigt het
-      verzoek direct (zie [Foutafhandeling](#foutafhandeling)).
+   3. `MpvPlayer` stuurt `loadfile <url_resolved> replace` en start daarmee de
+      deadline per station.
+   4. `MpvPlayer` vraagt `core-idle` direct na bevestiging van `loadfile` en
+      vervolgens elke seconde op, zolang er tijd over is.
+   5. Speelt het station: ga naar stap 7. Zo niet: stop de laadpoging, log de
+      mislukte poging en ga alleen bij voldoende tijd door naar de volgende.
 7. Het station speelt: de status wordt `PLAYING`. `MpvPlayer` vraagt
    `media-title` op.
 8. De controller geeft HTTP 200 terug met `state` `PLAYING`, het volledige
    `station` en `title`.
 
-Mislukt het verzoek, dan stuurt `MpvPlayer` `stop` (als mpv draait), wordt
-de status `STOPPED` en het huidige station gewist, en volgt een foutresponse.
+Het totale tijdsbudget loopt vanaf `RadioService.play()`. DNS, failover,
+mpv-opstart, de afspeelpogingen en het opruimen vallen binnen dat budget.
+Beperk wachttijden verder tot de resterende tijd. Reserveer vóór het laden van
+een station tijd om het zo nodig te stoppen of het eigen mpv-proces te
+beëindigen. Is de resterende tijd daarvoor nodig, start dan geen nieuw werk en
+beëindig het verzoek met een time-out, ook als nog geen vijf stations zijn
+geprobeerd.
+
+Mislukt het verzoek, dan stopt `MpvPlayer` een eventuele laadpoging of
+stream volgens de stopprocedure, wordt de status `STOPPED` en het huidige
+station gewist, en volgt een foutresponse. Bij annulering door een opvolgend
+verzoek gaat het opruimen over naar dat verzoek.
 
 Mogelijke responses van `play`:
 
@@ -312,9 +344,9 @@ Mogelijke responses van `play`:
 |---|---|---|---|
 | Een station speelt binnen een van de vijf pogingen | 200 | `state` `PLAYING`, volledig `station` en `title` | `PLAYING` |
 | Vijf pogingen zonder afspelen | 500 | Problem Detail, `detail`: "Vijf stations geprobeerd, geen enkele speelt." | `STOPPED` |
-| Geluidskaart bezet | 500 | Problem Detail, `detail`: "Geluidskaart is niet beschikbaar." | `STOPPED` |
+| Totale tijdsbudget uitgeput, inclusief gereserveerde stoptijd | 500 | Problem Detail, `detail`: "Afspeelverzoek heeft de maximale wachttijd overschreden." | `STOPPED` |
 | Afgebroken door een nieuw play- of stopverzoek | 409 | Problem Detail, `detail`: "Afspeelverzoek is afgebroken." | Bepaald door het nieuwe verzoek |
-| Radio Browser of mpv onverwacht niet bereikbaar | 500 | Problem Detail van Spring, zonder interne details | `STOPPED` |
+| Geen bruikbaar station via Radio Browser, mpv niet bereikbaar of `stop` niet bevestigd | 500 | Problem Detail zonder interne details | `STOPPED` |
 | Ontbrekend of ongeldig token | 401 | Leeg | Ongewijzigd |
 
 Foutresponses gebruiken het Problem Detail-formaat (RFC 9457,
@@ -338,10 +370,12 @@ titel. Voorbeeld na vijf mislukte pogingen:
 1. Tokenvalidatie zoals bij play.
 2. Een lopende afspeelpoging wordt afgebroken; dat play-verzoek krijgt
    HTTP 409.
-3. Als mpv draait, stuurt `MpvPlayer` `stop`. Het mpv-proces blijft draaien.
-   Draait mpv niet, dan wordt het niet gestart.
-4. De status wordt `STOPPED` en het huidige station wordt gewist.
-5. HTTP 204 zonder body.
+3. Als mpv draait, stuurt `MpvPlayer` `stop` en wacht op bevestiging. Bij
+   bevestiging blijft mpv draaien. Zonder bevestiging beëindigt de applicatie
+   alleen het eigen mpv-proces. Draait mpv niet, dan wordt het niet gestart.
+4. Zodra `stop` of het einde van het proces is bevestigd, wordt de status
+   `STOPPED`, wordt het huidige station gewist en volgt HTTP 204 zonder body.
+   Als geen van beide kan worden bevestigd, volgt HTTP 500 met Problem Detail.
 
 ### `GET /api/radio/status`
 
@@ -359,7 +393,7 @@ titel. Voorbeeld na vijf mislukte pogingen:
 | Lopend | Nieuw verzoek | Gevolg |
 |---|---|---|
 | play | play | Het lopende verzoek wordt afgebroken en krijgt HTTP 409; het nieuwe verzoek gaat verder vanaf stap 4. |
-| play | stop | Het lopende verzoek wordt afgebroken en krijgt HTTP 409; stop geeft HTTP 204. |
+| play | stop | Het lopende verzoek wordt afgebroken en krijgt HTTP 409; het nieuwe verzoek volgt de stopprocedure. |
 | play | status | Status geeft direct `LOADING` met het station van de huidige poging. |
 
 Een afgebroken poging mag daarna geen mpv-commando's meer versturen en de
@@ -368,22 +402,17 @@ status niet meer wijzigen.
 ## Foutafhandeling
 
 Conform de ontwikkelrichtlijnen wordt foutafhandeling beperkt gehouden.
-Alleen het volgende is vereist; statuscodes en responsebodies staan in de
-tabel onder [`POST /api/radio/play`](#post-apiradioplay-1) bij de verwerkingsflow.
+Statuscodes en responsebodies staan bij de verwerkingsflows voor
+[`play`](#post-apiradioplay-1) en [`stop`](#post-apiradiostop-1).
 
 - Een play-verzoek dat wordt afgebroken door een nieuw play- of stopverzoek
   geeft HTTP 409 met een melding dat het verzoek is afgebroken.
-- Een onverwachte fout (Radio Browser of mpv niet bereikbaar) geeft HTTP 500
-  via de standaardafhandeling van Spring; de oorzaak wordt gelogd.
-- Als geen van de maximaal vijf gekozen stations binnen de wachttijd speelt,
-  geeft het afspeelverzoek HTTP 500 met een melding dat vijf stations zijn
-  geprobeerd zonder succesvol afspelen. Log de mislukte pogingen.
-- Als de geluidskaart bezet is, geeft het afspeelverzoek HTTP 500 met een
-  melding dat de geluidskaart niet beschikbaar is en log de oorzaak. De gebruiker zorgt zelf dat deze vrij is.
-  De applicatie bedient of stopt MPD en andere audiosoftware niet en gebruikt
-  geen dmix of PipeWire.
-  Een herkende fout bij het openen van de geluidskaart beëindigt het verzoek
-  direct; een ander station proberen lost deze fout niet op.
+- Fouten bij Radio Browser of mpv die het verzoek doen mislukken geven HTTP 500
+  zonder interne details; de oorzaak wordt gelogd.
+- Log mislukte pogingen. `play` geeft HTTP 500 met de bijbehorende melding
+  wanneer vijf pogingen zijn mislukt of de totale wachttijd is verstreken.
+- De gebruiker zorgt zelf dat de geluidskaart vrij is. De applicatie bedient
+  of stopt MPD en andere audiosoftware niet en gebruikt geen dmix of PipeWire.
 
 ## Container en deployment
 
@@ -403,21 +432,26 @@ tabel onder [`POST /api/radio/play`](#post-apiradioplay-1) bij de verwerkingsflo
 
 ## Tests
 
-- **Unittests (JUnit 6 + Mockito)** voor `RadioService`: serverkeuze met een
-  vaste randombron, volgorde stoppen/laden/wachten,
+- **Unittests (JUnit 6 + Mockito)** voor `RadioService`: volgorde stoppen/laden/wachten,
   statusbepaling voor alle drie de states, en stoppen zonder lopend station.
-  Test ook afspelen bij de eerste en vijfde poging, wisselen na vijf seconden,
-  geen zesde poging, en stoppen met een fout na vijf mislukte pogingen.
+  Test ook afspelen bij de eerste en vijfde poging, wisselen na de
+  stationdeadline, geen zesde poging, en stoppen met een fout na vijf mislukte
+  pogingen of bij de totale tijdslimiet.
   Test het afbreken van een lopende poging door play en door stop: het
   afgebroken verzoek eindigt met een fout en wijzigt de status daarna niet.
-- **`StationRepository`**: met `MockRestServiceServer` de serverontdekking,
-  random-volgorde en failover, URL, queryparameters, User-Agent en mapping van
-  de velden; lege array als randgeval. Test met Jackson-fixture JSON dat de
-  volledige set velden, inclusief nullwaarden en numerieke/booleanvelden,
-  correct naar `RadioBrowserStation` en het eigen API-model wordt gemapt.
+- **`StationRepository`**: test DNS-ontdekking zonder live DNS, inclusief
+  ontdubbelen en adressen zonder reverse-DNS-naam. Test met
+  `MockRestServiceServer` de servervolgorde met een vaste randombron, failover
+  bij onder meer een lege array en onbruikbare `url_resolved`, uitputting van
+  de serverlijst, URL, queryparameters en User-Agent. Test met een
+  Jackson-fixture dat de volledige set velden, inclusief nullwaarden en
+  numerieke/booleanvelden, correct naar `RadioBrowserStation` en het eigen
+  API-model wordt gemapt.
 - **`MpvPlayer`**: met een nep-IPC-server op een tijdelijke Unix-socket de
-  verstuurde JSON-berichten en het wachten tot `core-idle` `false` is,
-  inclusief verstrijken van `start-timeout`. Test onverwacht procesverlies:
+  verstuurde JSON-berichten, de eerste poll direct na bevestiging en het
+  verstrijken van de stationdeadline tijdens wachten op IPC. Test opstart-
+  en IPC-time-outs en het beëindigen van alleen het eigen proces als `stop`
+  niet wordt bevestigd. Test onverwacht procesverlies:
   status `STOPPED`, geen automatische herstart, en een nieuw proces pas bij
   het volgende afspeelverzoek. Test daarnaast `media-title` als niet-lege
   string, als `null`, als lege string en als string met alleen witruimte.
@@ -427,18 +461,18 @@ tabel onder [`POST /api/radio/play`](#post-apiradioplay-1) bij de verwerkingsflo
 - **Beveiliging**: HTTP 401 zonder token; Swagger zonder token bereikbaar.
 - Testcontainers is niet nodig: er is geen externe infrastructuur die in
   tests moet draaien. Echte audio-uitvoer wordt handmatig op de Pi gecontroleerd.
-  Controleer daarbij dat een bezette geluidskaart een fout geeft en andere
-  audiosoftware niet wordt gestopt.
+  Controleer daarbij dat een bezette geluidskaart geen aparte foutmelding
+  oplevert en dat andere audiosoftware niet wordt gestopt.
 
 ## Acceptatiecriteria
 
 | Controle | Normatieve verwijzing |
 |---|---|
-| `POST /api/radio/play` wacht maximaal vijf seconden per station, probeert maximaal vijf stations en geeft bij succes alle stationvelden en de titel terug; na vijf mislukte pogingen volgt een fout en blijft de speler gestopt. | [REST-API](#rest-api), [Speler (mpv)](#speler-mpv) |
+| `POST /api/radio/play` wacht standaard maximaal vijf seconden per station en probeert maximaal vijf stations binnen de totale limiet van standaard 45 seconden. Bij succes volgen alle stationvelden en de titel; na vijf mislukte pogingen of bij een time-out volgt een fout en blijft de speler gestopt. | [REST-API](#rest-api), [Speler (mpv)](#speler-mpv), [Verwerkingsflow](#verwerkingsflow) |
 | Opnieuw `play` vervangt het lopende station zonder twee streams tegelijk. | [Speler (mpv)](#speler-mpv) |
 | `play` of `stop` tijdens een lopend `play` breekt dat verzoek af met HTTP 409; `status` blijft direct antwoorden. | [Gelijktijdige verzoeken](#gelijktijdige-verzoeken) |
 | `status` toont `STOPPED`, `LOADING` en `PLAYING` correct en een actuele titel. | [`GET /api/radio/status`](#get-apiradiostatus) |
-| `stop` stopt het geluid, ook bij herhaald aanroepen. | [`POST /api/radio/stop`](#post-apiradiostop) |
+| `stop` stopt het geluid, ook bij herhaald aanroepen. Als mpv `stop` niet bevestigt, wordt uitsluitend het eigen mpv-proces beëindigd voordat HTTP 204 volgt. | [`POST /api/radio/stop`](#post-apiradiostop-1) |
 | Zonder geldig token geven alle endpoints HTTP 401. | [Beveiliging](#beveiliging) |
 | De container speelt geluid af via `/dev/snd` zonder andere services uit deze repository. | [Container en deployment](#container-en-deployment) |
 
