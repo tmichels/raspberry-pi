@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { getAccessToken, logout } from './auth';
@@ -29,13 +29,22 @@ afterEach(() => {
 });
 
 describe('Raspberry Pi bediening', () => {
-  it('shows the signed-in user, TomTom Sync Log button, and logout action', () => {
+  it('shows the signed-in user, navigation links, TomTom Sync Log button, and logout action', () => {
     render(<App />);
 
     expect(screen.queryByRole('heading', { name: 'Raspberry Pi bediening' })).toBeNull();
     expect(screen.getByText('Ingelogd als donna-user.')).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Stream' }).getAttribute('href')).toBe('/stream');
+    expect(screen.getByRole('link', { name: 'Denon' }).getAttribute('href')).toBe('/denon');
     expect(screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.openButton })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
+    expect(within(screen.getByRole('region', { name: 'Muziek' })).getAllByRole('link')).toHaveLength(2);
+    expect(within(screen.getByRole('region', { name: 'Systeem' })).getByRole('button', {
+      name: JOURNAL_LOG_MESSAGES.openButton,
+    })).toBeDefined();
+    const account = within(screen.getByRole('region', { name: 'Account' }));
+    expect(account.getByText('Ingelogd als donna-user.')).toBeDefined();
+    expect(account.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
     expect(screen.queryByRole('button', { name: 'Muziek ophalen' })).toBeNull();
     expect(screen.getByRole('status').textContent).toBe('');
   });

@@ -61,14 +61,29 @@ export default function App() {
 
   return (
     <main className="home-screen">
-      <p>Ingelogd als {getUsername()}.</p>
-      <div className="home-actions">
+      <section className="home-section" aria-labelledby="music-heading">
+        <h2 id="music-heading">Muziek</h2>
+        <div className="music-actions">
+          <a className="home-link" href="/stream">Stream</a>
+          <a className="home-link" href="/denon">Denon</a>
+        </div>
+      </section>
+      <section className="home-section" aria-labelledby="system-heading">
+        <h2 id="system-heading">Systeem</h2>
         <button ref={logButtonRef} type="button" onClick={handleOpenLogs}>
           {JOURNAL_LOG_MESSAGES.openButton}
         </button>
-        <button type="button" onClick={handleLogout}>Uitloggen</button>
-      </div>
-      <p className="status" role="status" aria-live="polite">{status}</p>
+      </section>
+      <section className="home-account" aria-labelledby="account-heading">
+        <div className="account-heading">
+          <h2 id="account-heading">Account</h2>
+          <p className="home-user">Ingelogd als {getUsername()}.</p>
+        </div>
+        <div className="account-actions">
+          <button type="button" onClick={handleLogout}>Uitloggen</button>
+        </div>
+        <p className="status" role="status" aria-live="polite">{status}</p>
+      </section>
     </main>
   );
 }

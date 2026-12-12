@@ -20,10 +20,60 @@ main,
   padding: 48px 24px;
 }
 
-.home-actions {
+.home-screen {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  min-height: 100dvh;
+  gap: 32px;
+}
+
+.home-section h2,
+.home-account h2 {
+  margin: 0 0 12px;
+  font-size: 1.125rem;
+}
+
+.home-section > button,
+.account-actions > button {
+  width: 100%;
+}
+
+.music-actions {
+  display: grid;
   gap: 12px;
+}
+
+.home-account {
+  margin-top: auto;
+  padding-top: 24px;
+  border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+}
+
+.account-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.home-account .account-heading h2 {
+  margin: 0;
+}
+
+.account-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+}
+
+.home-user {
+  margin: 0;
+  font-size: 0.875rem;
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 p {
@@ -37,11 +87,31 @@ button {
   cursor: pointer;
 }
 
+.home-screen button,
+.home-link {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 1px solid GrayText;
+  border-radius: 5px;
+  background: ButtonFace;
+  color: ButtonText;
+  font: inherit;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
 button:disabled {
   cursor: wait;
 }
 
 button:focus-visible,
+.home-link:focus-visible,
 .log-output:focus-visible,
 .log-title:focus-visible {
   outline: 2px solid currentColor;
@@ -49,9 +119,13 @@ button:focus-visible,
 }
 
 .status {
-  min-height: 3em;
+  margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.status:not(:empty) {
+  margin-top: 16px;
 }
 
 .log-screen {

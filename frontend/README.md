@@ -5,18 +5,6 @@ Access tokens blijven in het geheugen en worden voor API-verzoeken zo nodig
 vernieuwd. De clientconfiguratie staat in de
 [Keycloak-handleiding](../keycloak/README.md).
 
-## Functies
-
-Na het inloggen toont het hoofdscherm de gebruikersnaam, de knop
-**TomTom Sync Log** en **Uitloggen**.
-
-**TomTom Sync Log** opent een volledig scherm voor het live volgen van de
-logs van `button-listener.service` (startend met de laatste 20 regels, zonder
-regelterugloop en met behoud van maximaal 2.000 regels). De gebruiker kan de
-stream **Stoppen**, **Opnieuw verbinden**, bij terugscrollen gepauzeerde
-regels tellen en met **Naar nieuwste** weer live volgen, of met **Terug** (of
-de browserterugknop) terugkeren naar het hoofdscherm.
-
 ## Lokaal starten
 
 Vereist Node.js 26 LTS met npm en een draaiende backend.
@@ -50,7 +38,7 @@ localhost voor lokale ontwikkeling.
 De frontend draait als rootless Compose-service `pi-frontend`. Compose bouwt
 de container en verbindt die met de backend op het interne netwerk. Alleen
 `127.0.0.1:8081` wordt op de Pi gepubliceerd; de HTTPS-proxy bereikt de
-frontend daar en biedt hem aan op `https://pi.thomasmichels.nl`. Start of
+frontend daar en biedt hem aan op `https://thomasmichels.nl`. Start of
 bouw de services volgens de
 [root-README](../README.md#applicaties-starten-met-podman-compose).
 Configureer de redirect-, logout- en web-originwaarden in Keycloak volgens

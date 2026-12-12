@@ -15,6 +15,8 @@ de proxy controleert.
 Nginx stuurt HTTP-verzoeken met status 308 door naar HTTPS op hetzelfde domein.
 `/stream` wordt doorgestuurd naar `/stream/`. De backend wordt
 via de frontend gebruikt en heeft geen proxyroute.
+HTTP/2 is voor beide HTTPS-domeinen ingeschakeld, zodat browsers een
+verbinding tussen deze domeinen kunnen hergebruiken.
 
 ## Namen en certificaat
 
