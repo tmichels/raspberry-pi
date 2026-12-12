@@ -8,15 +8,18 @@ de proxy controleert.
 
 | HTTPS-adres                       | Nginx-bestemming op de Pi    |
 |-----------------------------------|------------------------------|
-| `https://pi.thomasmichels.nl`     | Frontend op `127.0.0.1:8081` |
+| `https://thomasmichels.nl`     | Frontend op `127.0.0.1:8081` |
 | `https://login.thomasmichels.nl`  | Keycloak op `127.0.0.1:9000` |
 | `https://thomasmichels.nl/stream/` | Navidrome op `127.0.0.1:4533` |
+| `https://thomasmichels.nl/denon/` | myMPD op `127.0.0.1:6681` |
 
 Nginx stuurt HTTP-verzoeken met status 308 door naar HTTPS op hetzelfde domein.
 `/stream` wordt doorgestuurd naar `/stream/`. De backend wordt
 via de frontend gebruikt en heeft geen proxyroute.
 HTTP/2 is voor beide HTTPS-domeinen ingeschakeld, zodat browsers een
 verbinding tussen deze domeinen kunnen hergebruiken.
+De route `/denon/` is beperkt tot localhost en `192.168.178.0/24`; zie de
+[MPD-handleiding](../mympd/README.md) voor de installatie.
 
 ## Namen en certificaat
 
