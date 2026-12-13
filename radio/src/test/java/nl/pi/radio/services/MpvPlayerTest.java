@@ -2,8 +2,11 @@ package nl.pi.radio.services;
 
 import nl.pi.radio.config.RadioProperties;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -33,6 +36,7 @@ import java.util.function.Function;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+@ExtendWith(OutputCaptureExtension.class)
 class MpvPlayerTest {
 
     private static final JsonMapper MAPPER = new JsonMapper();
@@ -88,7 +92,7 @@ class MpvPlayerTest {
     }
 
     @Test
-    void stopsPollingAtTheConfiguredStationDeadlineAndRemainsWithinBound() {
+    void stopsPollingAtTheConfiguredStationDeadlineAndRemainsWithinBound(CapturedOutput output) {
         FakeMpvFactory factory = new FakeMpvFactory(tempDir.resolve("deadline.sock"), request -> {
             if ("stop".equals(commandName(request))) {
                 return response(request, "success", null);
@@ -108,6 +112,10 @@ class MpvPlayerTest {
         assertThat(factory.commands().stream().filter(command -> command.equals(List.of("get_property", "core-idle"))))
                 .hasSize(1);
         assertThat(factory.commands()).contains(List.of("stop"));
+        assertThat(output.getOut()).contains("mpv playback did not start within PT0.35S")
+                .contains("stream=https://stream.test/never-starts")
+                .contains("last core-idle response=")
+                .contains("\"data\":true");
         player.close();
     }
 

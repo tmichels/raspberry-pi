@@ -7,8 +7,11 @@ import nl.pi.radio.services.MpvPlayer;
 import nl.pi.radio.services.RadioPlayTimeoutException;
 import nl.pi.radio.services.RadioService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -30,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 class RadioControllerTest {
 
     private static final Set<String> STATION_FIELDS = Set.of(
@@ -140,12 +144,14 @@ class RadioControllerTest {
     }
 
     @Test
-    void rejectsMissingAndInvalidTokensWithoutCallingTheServiceOrPlayer() throws Exception {
+    void rejectsMissingAndInvalidTokensWithoutCallingTheServiceOrPlayer(CapturedOutput output) throws Exception {
         mvc.perform(post("/api/radio/play")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/radio/stop").header("Authorization", "Bearer not-a-valid-jwt"))
                 .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(radioService, mpvPlayer);
+        assertThat(output.getOut()).contains("Incoming request: POST /api/radio/play")
+                .contains("Request completed: POST /api/radio/play -> 401 in ");
     }
 
     @Test

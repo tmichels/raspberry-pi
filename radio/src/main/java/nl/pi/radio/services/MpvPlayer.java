@@ -45,19 +45,24 @@ public class MpvPlayer {
         long deadline = System.nanoTime() + properties.mpv().startTimeout().toNanos();
         JsonNode loadResponse = session.send(List.of("loadfile", url, "replace"), remaining(deadline));
         if (!isSuccess(loadResponse)) {
+            log.warn("mpv rejected loadfile for stream={}: {}", url, loadResponse);
             return false;
         }
 
+        JsonNode lastIdleResponse = null;
         long remainingNanos;
         while ((remainingNanos = deadline - System.nanoTime()) > 0) {
             JsonNode idleResponse = session.send(List.of("get_property", "core-idle"),
                     Duration.ofNanos(remainingNanos));
+            lastIdleResponse = idleResponse;
             JsonNode data = idleResponse.get("data");
             if (isSuccess(idleResponse) && data != null && data.isBoolean() && !data.asBoolean()) {
                 return true;
             }
             sleepUntilNextPoll(deadline);
         }
+        log.warn("mpv playback did not start within {} for stream={}; last core-idle response={}",
+                properties.mpv().startTimeout(), url, lastIdleResponse);
         return false;
     }
 
@@ -73,9 +78,11 @@ public class MpvPlayer {
             return;
         }
         try {
-            if (isSuccess(session.send(List.of("stop"), properties.mpv().ipcTimeout()))) {
+            JsonNode response = session.send(List.of("stop"), properties.mpv().ipcTimeout());
+            if (isSuccess(response)) {
                 return;
             }
+            log.warn("mpv did not confirm stop; terminating owned process: {}", response);
         } catch (MpvPlayerException exception) {
             log.warn("mpv stop IPC failed; terminating owned process", exception);
         }
@@ -100,7 +107,7 @@ public class MpvPlayer {
             String title = data.asString();
             return title.isBlank() ? null : title;
         } catch (MpvPlayerException exception) {
-            log.debug("Could not read mpv media-title", exception);
+            log.warn("Could not read mpv media-title", exception);
             return null;
         }
     }

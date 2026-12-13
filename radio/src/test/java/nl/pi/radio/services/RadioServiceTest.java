@@ -7,7 +7,10 @@ import nl.pi.radio.models.Station;
 import nl.pi.radio.repositories.StationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.nio.file.Path;
 import java.time.Duration;
@@ -20,6 +23,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+@ExtendWith(OutputCaptureExtension.class)
 class RadioServiceTest {
 
     private final StationRepository stationRepository = mock(StationRepository.class);
@@ -67,7 +71,7 @@ class RadioServiceTest {
     }
 
     @Test
-    void triesAnotherStationAfterAnExceptionDuringAnAttempt() {
+    void triesAnotherStationAfterAnExceptionDuringAnAttempt(CapturedOutput output) {
         Station second = station("Second station");
         when(stationRepository.findRandomStation())
                 .thenThrow(new IllegalStateException("Radio Browser unavailable"))
@@ -78,6 +82,9 @@ class RadioServiceTest {
 
         assertThat(result.state()).isEqualTo(RadioState.PLAYING);
         assertThat(result.station()).isEqualTo(second);
+        assertThat(output.getOut()).contains("Playback attempt 1 failed; trying the next station")
+                .contains("java.lang.IllegalStateException: Radio Browser unavailable")
+                .contains("Playback started on attempt 2: station=Second station");
     }
 
     @Test

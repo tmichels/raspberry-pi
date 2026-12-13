@@ -16,7 +16,8 @@ public class DefaultMpvProcessFactory implements MpvProcessFactory {
                 properties.executable(),
                 "--idle=yes",
                 "--no-video",
-                "--no-terminal",
+                "--no-input-terminal",
+                "--term-status-msg=",
                 "--input-ipc-server=" + properties.socketPath()
         ));
         if (!properties.audioDevice().isBlank()) {

@@ -58,6 +58,7 @@ final class MpvProcessManager {
             drainOutput(process.getErrorStream(), "stderr");
             process.onExit().thenRun(() -> onProcessExit(started));
             started.connection = awaitConnection(process);
+            log.info("mpv started and IPC connected; socket={}", properties.socketPath());
             return started;
         } catch (IOException | RuntimeException exception) {
             if (active != null) {
@@ -138,7 +139,7 @@ final class MpvProcessManager {
     private synchronized void onProcessExit(Session session) {
         if (active == session) {
             if (!session.stopping) {
-                log.warn("mpv process exited unexpectedly");
+                log.warn("mpv process exited unexpectedly; exitCode={}", session.process.exitValue());
             }
             cleanUp(session);
         }
@@ -164,10 +165,10 @@ final class MpvProcessManager {
             try (var reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
-                    log.debug("mpv {}: {}", name, line);
+                    log.info("mpv {}: {}", name, line);
                 }
             } catch (IOException exception) {
-                log.debug("Could not read mpv {}", name, exception);
+                log.warn("Could not read mpv {}", name, exception);
             }
         });
     }

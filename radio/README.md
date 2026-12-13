@@ -26,6 +26,13 @@ services, zoals beschreven in de
 podman logs -f pi-radio
 ```
 
+De applicatie logt binnenkomende requests met methode en pad en na afloop
+de HTTP-status en looptijd, ook voor geweigerde requests. Headers, queryparameters
+en requestbodies worden niet gelogd. Afspeelpogingen tonen het station en de
+stream-URL; mpv-uitvoer en mislukte IPC-responses zijn zichtbaar op het standaard
+logniveau. Exceptions worden met stacktrace gelogd. Een afspeelverzoek kan
+meerdere stations proberen binnen de standaard ingestelde limiet van 45 seconden.
+
 Bijwerken kan met hetzelfde `up`-commando. Stop alleen de radio met:
 
 ```sh

@@ -34,33 +34,43 @@ public class RadioService {
         state = RadioState.LOADING;
         currentStation = null;
         long deadline = System.nanoTime() + properties.playTimeout().toNanos();
+        int attempt = 0;
+        log.info("Starting radio playback; timeout={}", properties.playTimeout());
 
         while (System.nanoTime() < deadline) {
+            attempt++;
             try {
+                log.info("Playback attempt {}: finding a random station", attempt);
                 Station station = stationRepository.findRandomStation();
                 currentStation = station;
-                log.info("{} | {} {} | {}", station.name(), station.countryCode(),
-                        station.languageCodes(), station.homepage());
+                log.info("Playback attempt {}: station={} | {} {} | homepage={} | stream={}",
+                        attempt, station.name(), station.countryCode(),
+                        station.languageCodes(), station.homepage(), station.urlResolved());
 
                 if (mpvPlayer.play(station.urlResolved())) {
                     state = RadioState.PLAYING;
+                    log.info("Playback started on attempt {}: station={}", attempt, station.name());
                     return currentStatus();
                 }
-                log.warn("Station playback did not start; trying the next station");
+                log.warn("Playback attempt {}: station={} did not start; trying the next station",
+                        attempt, station.name());
             } catch (RuntimeException exception) {
-                log.warn("Radio playback attempt failed; trying the next station", exception);
+                log.warn("Playback attempt {} failed; trying the next station", attempt, exception);
             }
         }
 
         state = RadioState.STOPPED;
         currentStation = null;
+        log.warn("Radio playback timed out after {} attempts; timeout={}", attempt, properties.playTimeout());
         throw new RadioPlayTimeoutException(PLAY_TIMEOUT_MESSAGE);
     }
 
     public void stop() {
+        log.info("Stopping radio playback");
         mpvPlayer.stop();
         state = RadioState.STOPPED;
         currentStation = null;
+        log.info("Radio playback stopped");
     }
 
     public RadioStatus status() {
