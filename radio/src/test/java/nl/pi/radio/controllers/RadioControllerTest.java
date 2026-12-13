@@ -1,0 +1,194 @@
+package nl.pi.radio.controllers;
+
+import nl.pi.radio.models.RadioState;
+import nl.pi.radio.models.RadioStatus;
+import nl.pi.radio.models.Station;
+import nl.pi.radio.services.MpvPlayer;
+import nl.pi.radio.services.RadioPlayTimeoutException;
+import nl.pi.radio.services.RadioService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.InputStream;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class RadioControllerTest {
+
+    private static final Set<String> STATION_FIELDS = Set.of(
+            "changeUuid", "stationUuid", "serverUuid", "name", "url", "urlResolved", "homepage",
+            "favicon", "tags", "country", "countryCode", "iso31662", "state", "language",
+            "languageCodes", "votes", "lastChangeTime", "lastChangeTimeIso8601", "codec",
+            "bitrate", "hls", "lastCheckOk", "lastCheckTime", "lastCheckTimeIso8601",
+            "lastCheckOkTime", "lastCheckOkTimeIso8601", "lastLocalCheckTime",
+            "lastLocalCheckTimeIso8601", "clickTimestamp", "clickTimestampIso8601",
+            "clickCount", "clickTrend", "sslError", "geoLat", "geoLong", "geoDistance",
+            "hasExtendedInfo");
+
+    @Autowired
+    private MockMvc mvc;
+
+    private final JsonMapper objectMapper = new JsonMapper();
+
+    @MockitoBean
+    private RadioService radioService;
+
+    @MockitoBean
+    private MpvPlayer mpvPlayer;
+
+    @DynamicPropertySource
+    static void jwtProperties(DynamicPropertyRegistry registry) {
+        registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
+                () -> "http://localhost:1/realms/donna/certs");
+    }
+
+    @Test
+    void playReturnsTheCompleteStationContractAndAnExplicitNullTitle() throws Exception {
+        Station station = stationFixture();
+        when(radioService.play()).thenReturn(new RadioStatus(RadioState.PLAYING, station, null));
+
+        String response = mvc.perform(post("/api/radio/play").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("PLAYING"))
+                .andReturn().getResponse().getContentAsString();
+
+        JsonNode json = objectMapper.readTree(response);
+        assertThat(json.has("title")).isTrue();
+        assertThat(json.get("title").isNull()).isTrue();
+        assertStationFieldsPresent(json.path("station"));
+        assertThat(json.path("station")).isEqualTo(objectMapper.valueToTree(station));
+        verify(radioService).play();
+    }
+
+    @Test
+    void statusReturnsACompleteStatusObject() throws Exception {
+        Station station = stationFixture();
+        when(radioService.status()).thenReturn(new RadioStatus(RadioState.PLAYING, station, "Live title"));
+
+        String response = mvc.perform(get("/api/radio/status").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("PLAYING"))
+                .andExpect(jsonPath("$.title").value("Live title"))
+                .andReturn().getResponse().getContentAsString();
+
+        JsonNode json = objectMapper.readTree(response);
+        assertStationFieldsPresent(json.path("station"));
+        assertThat(json.path("station")).isEqualTo(objectMapper.valueToTree(station));
+        verify(radioService).status();
+    }
+
+    @Test
+    void stopReturnsNoContent() throws Exception {
+        mvc.perform(post("/api/radio/stop").with(jwt()))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        verify(radioService).stop();
+    }
+
+    @Test
+    void playAndStopFailuresReturnSanitizedProblemDetails() throws Exception {
+        when(radioService.play()).thenThrow(new RadioPlayTimeoutException(
+                "Afspeelverzoek heeft de maximale wachttijd overschreden."));
+        doThrow(new IllegalStateException("internal stop cause")).when(radioService).stop();
+
+        mvc.perform(post("/api/radio/play").with(jwt()))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.type").value("about:blank"))
+                .andExpect(jsonPath("$.title").value("Internal Server Error"))
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.detail").value("Afspeelverzoek heeft de maximale wachttijd overschreden."))
+                .andExpect(jsonPath("$.instance").value("/api/radio/play"))
+                .andExpect(jsonPath("$.station").doesNotExist())
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("internal"))));
+
+        mvc.perform(post("/api/radio/stop").with(jwt()))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("internal"))));
+
+        when(radioService.status()).thenThrow(new IllegalStateException("internal status cause"));
+        mvc.perform(get("/api/radio/status").with(jwt()))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.detail").value(
+                        "Het radioverzoek kon niet worden uitgevoerd. Controleer de serverlogs."))
+                .andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("internal status cause"))));
+    }
+
+    @Test
+    void rejectsMissingAndInvalidTokensWithoutCallingTheServiceOrPlayer() throws Exception {
+        mvc.perform(post("/api/radio/play")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/radio/stop").header("Authorization", "Bearer not-a-valid-jwt"))
+                .andExpect(status().isUnauthorized());
+
+        verifyNoInteractions(radioService, mpvPlayer);
+    }
+
+    @Test
+    void servesOpenApiAndSwaggerAssetsWithoutAuthentication() throws Exception {
+        String openApi = mvc.perform(get("/api/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode contract = objectMapper.readTree(openApi);
+        JsonNode paths = contract.path("paths");
+        assertThat(paths.at("/~1api~1radio~1play/post/responses").has("200")).isTrue();
+        assertThat(paths.at("/~1api~1radio~1play/post/responses").has("401")).isTrue();
+        assertThat(paths.at("/~1api~1radio~1play/post/responses").has("500")).isTrue();
+        assertThat(paths.at("/~1api~1radio~1stop/post/responses").has("204")).isTrue();
+        assertThat(paths.at("/~1api~1radio~1stop/post/responses").has("401")).isTrue();
+        assertThat(paths.at("/~1api~1radio~1stop/post/responses").has("500")).isTrue();
+        assertThat(paths.at("/~1api~1radio~1status/get/responses").has("200")).isTrue();
+        assertThat(paths.at("/~1api~1radio~1status/get/responses").has("401")).isTrue();
+        assertThat(paths.at("/~1api~1radio~1status/get/responses").has("500")).isTrue();
+        JsonNode schemas = contract.path("components").path("schemas");
+        JsonNode radioStatus = schemas.path("RadioStatus").path("properties");
+        assertThat(radioStatus.has("state")).isTrue();
+        assertThat(radioStatus.has("station")).isTrue();
+        assertThat(radioStatus.has("title")).isTrue();
+        JsonNode stationSchema = schemas.path("Station").path("properties");
+        STATION_FIELDS.forEach(field -> assertThat(stationSchema.has(field)).as(field).isTrue());
+        assertThat(contract.at("/components/securitySchemes/bearerAuth/scheme").asString())
+                .isEqualTo("bearer");
+        mvc.perform(get("/api/v3/api-docs.yaml")).andExpect(status().isOk());
+        mvc.perform(get("/api/swagger-ui.html")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/api/swagger-ui/index.html")).andExpect(status().isOk());
+        mvc.perform(get("/api/swagger-ui/swagger-initializer.js")).andExpect(status().isOk());
+
+        verifyNoInteractions(radioService, mpvPlayer);
+    }
+
+    private Station stationFixture() throws Exception {
+        try (InputStream input = getClass().getResourceAsStream("/radio-browser-station.json")) {
+            return objectMapper.readValue(input, Station.class);
+        }
+    }
+
+    private static void assertStationFieldsPresent(JsonNode station) {
+        assertThat(station.size()).isEqualTo(STATION_FIELDS.size());
+        STATION_FIELDS.forEach(field -> assertThat(station.has(field)).as(field).isTrue());
+    }
+}
