@@ -1,0 +1,153 @@
+package nl.pi.radio.services;
+
+import nl.pi.radio.config.RadioProperties;
+import nl.pi.radio.models.RadioState;
+import nl.pi.radio.models.RadioStatus;
+import nl.pi.radio.models.Station;
+import nl.pi.radio.repositories.StationRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+
+import java.nio.file.Path;
+import java.time.Duration;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class RadioServiceTest {
+
+    private final StationRepository stationRepository = mock(StationRepository.class);
+    private final MpvPlayer mpvPlayer = mock(MpvPlayer.class);
+    private RadioService radioService;
+
+    @BeforeEach
+    void setUp() {
+        radioService = new RadioService(stationRepository, mpvPlayer, properties(Duration.ofSeconds(1)));
+    }
+
+    @Test
+    void playsTheFirstStationAndReturnsItsCurrentTitle() {
+        Station station = station("First station");
+        when(stationRepository.findRandomStation()).thenReturn(station);
+        when(mpvPlayer.play(station.urlResolved())).thenReturn(true);
+        when(mpvPlayer.mediaTitle()).thenReturn("Live title");
+
+        RadioStatus result = radioService.play();
+
+        assertThat(result).isEqualTo(new RadioStatus(RadioState.PLAYING, station, "Live title"));
+        InOrder order = inOrder(stationRepository, mpvPlayer);
+        order.verify(stationRepository).findRandomStation();
+        order.verify(mpvPlayer).play(station.urlResolved());
+        order.verify(mpvPlayer).mediaTitle();
+        assertThat(radioService.status()).isEqualTo(result);
+    }
+
+    @Test
+    void triesAnotherStationAfterAPlaybackFailure() {
+        Station first = station("First station");
+        Station second = station("Second station");
+        when(stationRepository.findRandomStation()).thenReturn(first, second);
+        when(mpvPlayer.play(first.urlResolved())).thenReturn(false);
+        when(mpvPlayer.play(second.urlResolved())).thenReturn(true);
+        when(mpvPlayer.mediaTitle()).thenReturn(null);
+
+        RadioStatus result = radioService.play();
+
+        assertThat(result.state()).isEqualTo(RadioState.PLAYING);
+        assertThat(result.station()).isEqualTo(second);
+        assertThat(result.title()).isNull();
+        verify(mpvPlayer).play(first.urlResolved());
+        verify(mpvPlayer).play(second.urlResolved());
+    }
+
+    @Test
+    void triesAnotherStationAfterAnExceptionDuringAnAttempt() {
+        Station second = station("Second station");
+        when(stationRepository.findRandomStation())
+                .thenThrow(new IllegalStateException("Radio Browser unavailable"))
+                .thenReturn(second);
+        when(mpvPlayer.play(second.urlResolved())).thenReturn(true);
+
+        RadioStatus result = radioService.play();
+
+        assertThat(result.state()).isEqualTo(RadioState.PLAYING);
+        assertThat(result.station()).isEqualTo(second);
+    }
+
+    @Test
+    void recordsLoadingStateWhileFindingAStation() {
+        Station station = station("Station during load");
+        when(stationRepository.findRandomStation()).thenAnswer(invocation -> {
+            assertThat(radioService.status())
+                    .isEqualTo(new RadioStatus(RadioState.LOADING, null, null));
+            verify(mpvPlayer, never()).mediaTitle();
+            return station;
+        });
+        when(mpvPlayer.play(station.urlResolved())).thenAnswer(invocation -> {
+            assertThat(radioService.status())
+                    .isEqualTo(new RadioStatus(RadioState.LOADING, station, null));
+            verify(mpvPlayer, never()).mediaTitle();
+            return true;
+        });
+
+        assertThat(radioService.play().state()).isEqualTo(RadioState.PLAYING);
+    }
+
+    @Test
+    void stopsAfterTheTotalTimeoutAndClearsTheCurrentStation() {
+        Station station = station("Slow attempt");
+        when(stationRepository.findRandomStation()).thenAnswer(invocation -> {
+            Thread.sleep(40);
+            return station;
+        });
+        when(mpvPlayer.play(station.urlResolved())).thenReturn(false);
+        radioService = new RadioService(stationRepository, mpvPlayer, properties(Duration.ofMillis(20)));
+
+        assertThatThrownBy(radioService::play)
+                .isInstanceOf(RadioPlayTimeoutException.class)
+                .hasMessage("Afspeelverzoek heeft de maximale wachttijd overschreden.");
+
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null));
+        verify(stationRepository).findRandomStation();
+        verify(mpvPlayer).play(station.urlResolved());
+        verify(mpvPlayer, never()).mediaTitle();
+    }
+
+    @Test
+    void statusDoesNotRequestATitleWhenStopped() {
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null));
+        verify(mpvPlayer, never()).mediaTitle();
+    }
+
+    @Test
+    void repeatedStopCallsStopThePlayerAndLeaveNoCurrentStation() {
+        radioService.stop();
+        radioService.stop();
+
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null));
+        verify(mpvPlayer, org.mockito.Mockito.times(2)).stop();
+        verify(mpvPlayer, never()).mediaTitle();
+    }
+
+    private static Station station(String name) {
+        return new Station(null, null, null, name, null, "https://stream.test/" + name,
+                "https://homepage.test", null, null, "Testland", "TL", null, null,
+                "English", "en", null, null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null,
+                null, null, null);
+    }
+
+    private static RadioProperties properties(Duration playTimeout) {
+        return new RadioProperties(playTimeout,
+                new RadioProperties.Browser("discovery.test", "test-radio/1",
+                        Duration.ofSeconds(1), Duration.ofSeconds(1)),
+                new RadioProperties.Mpv("mpv", Path.of("/tmp/mpv-test.sock"), "",
+                        Duration.ofSeconds(1), Duration.ofSeconds(5), Duration.ofSeconds(2)));
+    }
+}
