@@ -6,7 +6,7 @@ Dit document specificeert een nieuwe, zelfstandige Spring Boot-applicatie in
 `radio/` die de functionaliteit van `radio/radio.sh` overneemt: een willekeurig
 internetradiostation kiezen via de Radio Browser-API, dit afspelen en de titel
 van het lopende programma tonen. De applicatie biedt hiervoor een beveiligde
-REST-API en draait in een eigen container.
+REST-API en draait in een eigen container als service in de root-Compose.
 
 De applicatie is niet afhankelijk van andere programma's in deze repository
 (backend, frontend, MPD, proxy). Alleen Keycloak wordt als externe
@@ -393,15 +393,14 @@ Statuscodes en responsebodies staan bij de verwerkingsflows voor
   build-stage `maven:3-eclipse-temurin-27`, runtime-stage
   `eclipse-temurin:27-jre` met het pakket `mpv` (zonder aanbevolen pakketten),
   tijdzone Europe/Amsterdam en een niet-rootgebruiker.
-- `radio/compose.yaml` is een eigen Compose-bestand, los van de root
-  `compose.yaml` en zonder het netwerk `pi-app`:
+- De service staat in de root-`compose.yaml`, zonder het netwerk `pi-app`:
   - service en container `pi-radio`, image `localhost/pi-radio`;
   - `devices: ["/dev/snd:/dev/snd"]` en `group_add: ["keep-groups"]` zodat de
     containergebruiker de geluidskaart via de groep `audio` mag gebruiken;
   - `extra_hosts: login.thomasmichels.nl:host-gateway` voor Keycloak;
   - poort `127.0.0.1:8082:8080`;
   - `restart: unless-stopped`.
-- Starten vanuit de repositoryroot: `podman-compose -f radio/compose.yaml up -d --build`.
+- Starten vanuit de repositoryroot: `podman-compose up -d --build pi-radio`.
 
 ## Tests
 

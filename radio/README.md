@@ -1,0 +1,79 @@
+# Raspberry Pi-radio
+
+De radio-applicatie zoekt een station via Radio Browser en speelt de stream
+af met mpv op de Pi. De API vereist een Keycloak bearer-token. Voor endpoints,
+velden en responses, zie de [Swagger UI](http://localhost:8082/api/swagger-ui.html).
+De documentatie is publiek; voor API-aanroepen is een geldig token vereist.
+
+## Installeren en starten
+
+Voer vanuit de repositoryroot uit op de Pi:
+
+```sh
+podman-compose up -d --build pi-radio
+```
+
+De service `pi-radio` staat in de root-`compose.yaml`, bouwt image
+`localhost/pi-radio` en bindt aan `127.0.0.1:8082`. De container gebruikt
+geen `pi-app`-netwerk en is naast Keycloak niet afhankelijk van andere
+services. Zonder servicenaam start `podman-compose up -d --build` alle
+services, zoals beschreven in de
+[root-README](../README.md#applicaties-starten-met-podman-compose). Bekijk logs met:
+
+```sh
+podman logs -f pi-radio
+```
+
+Bijwerken kan met hetzelfde `up`-commando. Stop alleen de radio met:
+
+```sh
+podman-compose stop pi-radio
+```
+
+`radio.sh` blijft als referentie in de repository staan; de applicatie roept
+dit script niet aan.
+
+## Keycloak en configuratie
+
+De JWT-issuer is standaard
+`https://login.thomasmichels.nl/realms/donna` en de vereiste audience is
+`pi`. De Pi moet `login.thomasmichels.nl` naar de host kunnen routeren;
+Compose voegt hiervoor `host-gateway` toe. Configureer in Keycloak de audience
+`pi` voor het gebruikte clienttoken. Raadpleeg de
+[Keycloak-handleiding](../keycloak/README.md) voor de realm- en
+clientconfiguratie.
+
+Spring Boot-configuratie kan met omgevingsvariabelen worden aangepast.
+Voor JWT-validatie zijn de standaardwaarden:
+
+| Omgevingsvariabele | Standaard |
+|---|---|
+| `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` | `https://login.thomasmichels.nl/realms/donna` |
+| `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES` | `pi` |
+
+De `radio.*`-instellingen kunnen eveneens met hun Spring Boot-
+omgevingsvariabelen worden overschreven:
+
+| Omgevingsvariabele | Standaard |
+|---|---|
+| `RADIO_PLAY_TIMEOUT` | `45s` |
+| `RADIO_BROWSER_DISCOVERY_HOST` | `all.api.radio-browser.info` |
+| `RADIO_BROWSER_USER_AGENT` | `pi-radio/0.0.1` |
+| `RADIO_BROWSER_DISCOVERY_TIMEOUT` | `5s` |
+| `RADIO_BROWSER_REQUEST_TIMEOUT` | `5s` |
+| `RADIO_MPV_EXECUTABLE` | `mpv` |
+| `RADIO_MPV_SOCKET_PATH` | `/tmp/mpv-radio.sock` |
+| `RADIO_MPV_AUDIO_DEVICE` | leeg (mpv kiest standaardapparaat) |
+| `RADIO_MPV_PROCESS_START_TIMEOUT` | `5s` |
+| `RADIO_MPV_START_TIMEOUT` | `5s` |
+| `RADIO_MPV_IPC_TIMEOUT` | `2s` |
+
+## Audio
+
+De container koppelt `/dev/snd` en gebruikt `group_add: ["keep-groups"]`.
+Start de container met rootless Podman als gebruiker die toegang heeft tot
+de `audio`-groep; controleer op de Pi met `id` en `ls -l /dev/snd`. De
+audiohardware en hoorbare weergave zijn alleen op de Pi te controleren.
+Bevestig daar ook dat afspelen stopt of een lopend station vervangt zonder
+overlappende streams. De applicatie beëindigt uitsluitend het mpv-proces dat
+zij zelf heeft gestart.

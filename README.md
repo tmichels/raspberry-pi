@@ -14,6 +14,7 @@ Keycloak-authenticatie en een Nginx HTTPS-proxy.
 - [HTTPS-proxy](proxy/README.md) — certificaten en Nginx op de Pi.
 - [MPD en myMPD](mympd/README.md) — lokale muziek afspelen via de HiFiBerry.
 - [Navidrome](navidrome/README.md) — muziek streamen via de webspeler.
+- [Radio](radio/README.md) — radio streamen via Radio Browser en mpv.
 
 ## Waar te beginnen
 
@@ -54,7 +55,7 @@ od -An -t u4 --endian=big /proc/device-tree/chosen/power/max_current
 
 ## Applicaties starten met Podman Compose
 
-Compose bouwt en start de frontend, backend, Keycloak, Navidrome en proxy als rootless
+Compose bouwt en start de frontend, backend, radio, Keycloak, Navidrome en proxy als rootless
 containers. Het maakt ook het gedeelde netwerk `pi-app` aan. Stel voor een
 eerste start op een lege Keycloak-datavolume de variabelen
 `KC_BOOTSTRAP_ADMIN_USERNAME` en `KC_BOOTSTRAP_ADMIN_PASSWORD` in.

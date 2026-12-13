@@ -50,6 +50,19 @@ services:
     networks:
       - pi-app
 
+  pi-radio:
+    build: ./radio
+    image: localhost/pi-radio
+    container_name: pi-radio
+    restart: unless-stopped
+    devices:
+      - "/dev/snd:/dev/snd"
+    group_add: ["keep-groups"]
+    extra_hosts:
+      - login.thomasmichels.nl:host-gateway
+    ports:
+      - "127.0.0.1:8082:8080"
+
   navidrome:
     image: docker.io/navidrome/navidrome:latest
     restart: unless-stopped

@@ -72,14 +72,15 @@ controleren. Controleer dat een geweigerd verzoek de speler niet aanroept.
 
 ## 6. Container, documentatie en acceptatie op de Pi
 
-Maak `radio/Containerfile` en `radio/compose.yaml` conform de specs, inclusief
+Maak `radio/Containerfile` en de service `pi-radio` in de root-`compose.yaml`
+conform de specs, inclusief
 mpv, niet-rootgebruiker, `/dev/snd`, groepsrechten en de lokale poort. Schrijf
 `radio/README.md` voor installatie, configuratie, Keycloak en audio; verwijs
 naar Swagger voor het API-contract en vermeld dat `radio.sh` alleen referentie
 is. Voeg de handleiding toe aan de root-README.
 
 Voer vanuit de repositoryroot `mvn -f radio/pom.xml verify` uit en start met
-`podman-compose -f radio/compose.yaml up -d --build` op de Pi. Doorloop de
+`podman-compose up -d --build pi-radio` op de Pi. Doorloop de
 [acceptatiecriteria](SPECS-radio.md#acceptatiecriteria) met een geldig token.
 Controleer in het bijzonder hoorbare audio, vervangen zonder overlappende
 streams en stoppen. Controleer dat een bezette
