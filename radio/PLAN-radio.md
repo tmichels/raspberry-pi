@@ -10,8 +10,9 @@ applicatie in `radio/`. De specificatie bepaalt het gewenste gedrag. Laat
 |---|---|
 | Time-outs | Alle limieten zijn configureerbaar: standaard `45s` totaal voor `play`, `5s` per station vanaf `loadfile`, `5s` per DNS-ontdekking, HTTPS-aanvraag en mpv-opstart, en `2s` per overig IPC-commando. Poll direct na bevestiging van `loadfile` en vervolgens elke seconde, binnen de deadline. |
 | Server- en stationkeuze | Ontdubbel serverhostnamen. Probeer de volgende server bij een mislukte aanvraag, lege array of onbruikbare `urlResolved`; gebruik `url` niet als fallback. Een herhaald station telt als gewone afspeelpoging. |
-| mpv en audio | Beëindig alleen het eigen mpv-proces als `stop` niet wordt bevestigd. Geef in dat geval bij `stop` pas HTTP 204 als het proces weg is. Een `play`-verzoek waarbij `stop` niet wordt bevestigd, mislukt. Behandel een bezette geluidskaart als een gewone mislukte poging. Geen aparte afhandeling voor een bestaand socketpad. |
-| Status na succes | Geen aparte afhandeling voor een stream die eindigt terwijl mpv blijft draaien of voor een IPC-fout bij titelopvraging. Een lege of ontbrekende titel blijft `null`. |
+| mpv en audio | Beëindig alleen het eigen mpv-proces als `stop` niet wordt bevestigd. Geef in dat geval bij `stop` pas HTTP 204 als het proces weg is. Bij `play` telt elke fout, ook een niet-bevestigde `stop` of een bezette geluidskaart, als gewone mislukte poging. Geen aparte afhandeling voor een bestaand socketpad. |
+| Status na succes | Geen aparte afhandeling voor een stream die eindigt terwijl mpv blijft draaien, voor onverwacht procesverlies of voor een IPC-fout bij titelopvraging. Een lege of ontbrekende titel blijft `null`. |
+| Gelijktijdigheid | Eén gebruiker: gelijktijdige verzoeken worden niet gecoördineerd en mogen onvoorspelbaar gedrag geven. |
 
 Controleer vroeg op de Pi of de voorgeschreven Java 27-images voor de
 doelarchitectuur beschikbaar zijn, of de niet-rootcontainer toegang tot
@@ -43,31 +44,23 @@ Deze twee onderdelen kunnen na stap 2 onafhankelijk worden gebouwd.
 **Klaar als:** beide componenten onafhankelijk te testen zijn zonder live
 Radio Browser, Keycloak of audiohardware.
 
-## 4. Afspeelflow en gelijktijdige verzoeken
+## 4. Afspeelflow
 
-Implementeer `RadioService` met één in-memory statussnapshot en een unieke
-identiteit per play-verzoek. Serialiseer het vervangen of annuleren van de
-actieve poging, het versturen van mpv-mutaties en het publiceren van status
-zodat een oude poging niet na een nieuw `play` of `stop` alsnog `loadfile` of
-`stop` verstuurt. Houd DNS, HTTP en pollwachttijden buiten die serialisatie.
-Laat `status` tijdens `LOADING` de snapshot lezen zonder op het verzoek of mpv
-te wachten. Controleer bij `PLAYING` dat een opgehaalde titel nog bij dezelfde
-snapshot hoort.
-
-Werk de overgangen `STOPPED` → `LOADING` → `PLAYING` uit, inclusief maximaal
-vijf stations, stoppen tussen pogingen en opruimen na mislukking. Geef de
-resterende totale tijd door aan de deelstappen en reserveer binnen die limiet
-tijd om een actieve poging te stoppen. Zet de status bij onverwacht
-procesverlies op `STOPPED` zonder opnieuw te starten. **Klaar als:** tests met
-bestuurbare tijd en synchronisatiepunten succes bij poging één en vijf, geen
-zesde poging, het bereiken van de totale limiet, herhaald stoppen en
-overlappende `play`/`stop`/`status`-verzoeken afdekken, inclusief een oude
-poging die pas na annulering terugkomt.
+Implementeer `RadioService` met een eenvoudige in-memory status (`state` en
+huidig station) en één lus: haal een station op, leg het vast en speel het af
+via `MpvPlayer`. Elke fout of mislukte poging wordt gelogd en leidt tot het
+volgende station; er is geen maximum aantal pogingen en geen aparte afhandeling
+per soort fout. De lus start geen nieuwe poging meer na de totale tijdslimiet;
+dan volgt één algemene fout en wordt de status `STOPPED`. Gelijktijdige
+verzoeken en onverwacht procesverlies krijgen geen aparte afhandeling.
+**Klaar als:** unittests met mocks succes bij de eerste poging, een fout of
+time-out die tot het volgende station leidt, het bereiken van de totale limiet,
+statusbepaling en herhaald stoppen afdekken.
 
 ## 5. REST-API, beveiliging en OpenAPI
 
 Verbind de service met `RadioController` voor `play`, `stop` en `status`. Leg
-de succesresponses `200` en `204` en de foutresponses `409` en `500` uit de
+de succesresponses `200` en `204` en de foutresponse `500` uit de
 specs vast; gebruik Problem Detail zonder interne details. Configureer zoals
 in de backend stateless JWT-validatie op issuer en audience `pi`. Houd Swagger
 UI, de bijbehorende assets en OpenAPI publiek en documenteer het
@@ -89,7 +82,7 @@ Voer vanuit de repositoryroot `mvn -f radio/pom.xml verify` uit en start met
 `podman-compose -f radio/compose.yaml up -d --build` op de Pi. Doorloop de
 [acceptatiecriteria](SPECS-radio.md#acceptatiecriteria) met een geldig token.
 Controleer in het bijzonder hoorbare audio, vervangen zonder overlappende
-streams en stoppen zonder late hervatting. Controleer dat een bezette
+streams en stoppen. Controleer dat een bezette
 geluidskaart als een gewone mislukte afspeelpoging telt en dat andere
 audiosoftware blijft draaien. **Klaar als:** de acceptatiecriteria slagen en
 radio naast Keycloak geen andere services uit deze repository nodig heeft.
