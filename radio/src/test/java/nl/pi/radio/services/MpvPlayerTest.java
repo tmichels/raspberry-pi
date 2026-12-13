@@ -3,6 +3,7 @@ package nl.pi.radio.services;
 import nl.pi.radio.config.RadioProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -118,7 +119,7 @@ class MpvPlayerTest {
                 new RadioProperties.Browser("unused.test", "test", Duration.ofSeconds(1), Duration.ofSeconds(1)),
                 new RadioProperties.Mpv("fake-mpv", tempDir.resolve("missing.sock"), "",
                         Duration.ofMillis(120), Duration.ofSeconds(1), Duration.ofMillis(100)));
-        MpvPlayer player = new MpvPlayer(properties, noSocketFactory, MAPPER);
+        MpvPlayer player = new MpvPlayer(properties, new MpvProcessManager(properties, noSocketFactory, MAPPER));
         long start = System.nanoTime();
 
         assertThatThrownBy(() -> player.play("https://stream.test/live"))
@@ -212,12 +213,35 @@ class MpvPlayerTest {
         assertThat(factory.lastProcess().isAlive()).isFalse();
     }
 
+    @Test
+    void springInjectsProcessManagerAndClosesOwnedProcess() {
+        FakeMpvFactory factory = new FakeMpvFactory(tempDir.resolve("spring.sock"), request ->
+                response(request, "success", false));
+        RadioProperties properties = new RadioProperties(Duration.ofSeconds(2),
+                new RadioProperties.Browser("unused.test", "test", Duration.ofSeconds(1), Duration.ofSeconds(1)),
+                new RadioProperties.Mpv("fake-mpv", factory.socketPath, "",
+                        Duration.ofSeconds(1), Duration.ofSeconds(1), Duration.ofMillis(100)));
+
+        new ApplicationContextRunner()
+                .withBean(RadioProperties.class, () -> properties)
+                .withBean(MpvProcessFactory.class, () -> factory)
+                .withBean(JsonMapper.class, () -> MAPPER)
+                .withUserConfiguration(MpvProcessManager.class, MpvPlayer.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(MpvPlayer.class).play("https://stream.test/live")).isTrue();
+                    assertThat(factory.lastProcess().isAlive()).isTrue();
+                });
+
+        assertThat(factory.lastProcess().isAlive()).isFalse();
+    }
+
     private MpvPlayer player(FakeMpvFactory factory, Duration stationTimeout, Duration ipcTimeout) {
         RadioProperties properties = new RadioProperties(Duration.ofSeconds(2),
                 new RadioProperties.Browser("unused.test", "test", Duration.ofSeconds(1), Duration.ofSeconds(1)),
                 new RadioProperties.Mpv("fake-mpv", factory.socketPath, "",
                         Duration.ofSeconds(1), stationTimeout, ipcTimeout));
-        return new MpvPlayer(properties, factory, MAPPER);
+        return new MpvPlayer(properties, new MpvProcessManager(properties, factory, MAPPER));
     }
 
     private static JsonNode response(JsonNode request, String error, Object data) {

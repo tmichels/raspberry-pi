@@ -1,27 +1,23 @@
 package nl.pi.radio.services;
 
 import jakarta.annotation.PreDestroy;
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import nl.pi.radio.config.RadioProperties;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @Component
+@AllArgsConstructor
 @Slf4j
 public class MpvPlayer {
 
-    private final RadioProperties.Mpv properties;
+    private final RadioProperties properties;
     private final MpvProcessManager processManager;
-
-    public MpvPlayer(RadioProperties properties, MpvProcessFactory processFactory, JsonMapper jsonMapper) {
-        this.properties = properties.mpv();
-        this.processManager = new MpvProcessManager(this.properties, processFactory, jsonMapper);
-    }
 
     /**
      * Laadt een stream en wacht maximaal de ingestelde stationdeadline tot mpv
@@ -46,7 +42,7 @@ public class MpvPlayer {
     }
 
     private boolean loadAndWait(MpvProcessManager.Session session, String url) {
-        long deadline = System.nanoTime() + properties.startTimeout().toNanos();
+        long deadline = System.nanoTime() + properties.mpv().startTimeout().toNanos();
         JsonNode loadResponse = session.send(List.of("loadfile", url, "replace"), remaining(deadline));
         if (!isSuccess(loadResponse)) {
             return false;
@@ -77,7 +73,7 @@ public class MpvPlayer {
             return;
         }
         try {
-            if (isSuccess(session.send(List.of("stop"), properties.ipcTimeout()))) {
+            if (isSuccess(session.send(List.of("stop"), properties.mpv().ipcTimeout()))) {
                 return;
             }
         } catch (MpvPlayerException exception) {
@@ -96,7 +92,7 @@ public class MpvPlayer {
             return null;
         }
         try {
-            JsonNode response = session.send(List.of("get_property", "media-title"), properties.ipcTimeout());
+            JsonNode response = session.send(List.of("get_property", "media-title"), properties.mpv().ipcTimeout());
             JsonNode data = response.get("data");
             if (!isSuccess(response) || data == null || !data.isString()) {
                 return null;

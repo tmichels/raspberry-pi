@@ -2,6 +2,7 @@ package nl.pi.radio.services;
 
 import lombok.extern.slf4j.Slf4j;
 import nl.pi.radio.config.RadioProperties;
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -15,6 +16,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+@Component
 @Slf4j
 final class MpvProcessManager {
 
@@ -26,8 +28,8 @@ final class MpvProcessManager {
 
     private volatile Session active;
 
-    MpvProcessManager(RadioProperties.Mpv properties, MpvProcessFactory processFactory, JsonMapper jsonMapper) {
-        this.properties = properties;
+    MpvProcessManager(RadioProperties properties, MpvProcessFactory processFactory, JsonMapper jsonMapper) {
+        this.properties = properties.mpv();
         this.processFactory = processFactory;
         this.jsonMapper = jsonMapper;
     }

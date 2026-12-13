@@ -3,6 +3,8 @@ package nl.pi.services.journal;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -379,12 +381,9 @@ class JournalStreamServiceTest {
     }
 
     @RestController
+    @AllArgsConstructor(access = AccessLevel.PACKAGE)
     static class StreamController {
         private final JournalStreamService service;
-
-        StreamController(JournalStreamService service) {
-            this.service = service;
-        }
 
         @GetMapping("/journal")
         SseEmitter stream() {

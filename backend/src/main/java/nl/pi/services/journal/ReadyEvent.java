@@ -1,5 +1,7 @@
 package nl.pi.services.journal;
 
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -8,14 +10,10 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 
+@AllArgsConstructor(access = AccessLevel.PACKAGE)
 final class ReadyEvent implements SseEmitter.SseEventBuilder {
     private final SseEmitter.SseEventBuilder delegate;
     private final CountDownLatch ready;
-
-    ReadyEvent(SseEmitter.SseEventBuilder delegate, CountDownLatch ready) {
-        this.delegate = delegate;
-        this.ready = ready;
-    }
 
     @Override public SseEmitter.SseEventBuilder id(String id) { delegate.id(id); return this; }
     @Override public SseEmitter.SseEventBuilder name(String name) { delegate.name(name); return this; }
