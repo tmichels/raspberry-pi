@@ -19,7 +19,7 @@ public class OpenApiConfig {
                         .title("Random Radio")
                         .version("1.0")
                         .description("Bedien via REST."))
-                .addServersItem(new Server().url("/"))
+                .addServersItem(new Server().url("/radio"))
                 .components(new Components()
                         .addSecuritySchemes("bearerAuth", new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)

@@ -154,6 +154,7 @@ class RadioControllerTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         JsonNode contract = objectMapper.readTree(openApi);
+        assertThat(contract.at("/servers/0/url").asString()).isEqualTo("/radio");
         JsonNode paths = contract.path("paths");
         assertThat(paths.at("/~1api~1radio~1play/post/responses").has("200")).isTrue();
         assertThat(paths.at("/~1api~1radio~1play/post/responses").has("401")).isTrue();

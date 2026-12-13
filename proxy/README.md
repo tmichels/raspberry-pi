@@ -10,6 +10,7 @@ de proxy controleert.
 |-----------------------------------|------------------------------|
 | `https://thomasmichels.nl`     | Frontend op `127.0.0.1:8081` |
 | `https://login.thomasmichels.nl`  | Keycloak op `127.0.0.1:9000` |
+| `https://thomasmichels.nl/radio/` | Radio-app op `127.0.0.1:8082` |
 | `https://thomasmichels.nl/stream/` | Navidrome op `127.0.0.1:4533` |
 | `https://thomasmichels.nl/denon/` | myMPD op `127.0.0.1:6681` |
 
@@ -146,6 +147,7 @@ curl -I http://pi.thomasmichels.nl
 curl -I http://login.thomasmichels.nl
 curl -I https://pi.thomasmichels.nl
 curl -I https://login.thomasmichels.nl
+curl -I https://thomasmichels.nl/radio/api/swagger-ui.html
 curl -I http://thomasmichels.nl/stream
 curl -I https://thomasmichels.nl/stream
 curl -I https://thomasmichels.nl/stream/

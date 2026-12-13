@@ -2,8 +2,10 @@
 
 De radio-applicatie zoekt een station via Radio Browser en speelt de stream
 af met mpv op de Pi. De API vereist een Keycloak bearer-token. Voor endpoints,
-velden en responses, zie de [Swagger UI](http://localhost:8082/api/swagger-ui.html).
+velden en responses, zie de [Swagger UI](http://localhost:8082/radio/api/swagger-ui.html).
 De documentatie is publiek; voor API-aanroepen is een geldig token vereist.
+Via de HTTPS-proxy is de applicatie beschikbaar onder
+`https://thomasmichels.nl/radio/`.
 
 ## Installeren en starten
 
