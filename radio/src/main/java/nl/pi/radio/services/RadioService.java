@@ -8,6 +8,8 @@ import nl.pi.radio.models.Station;
 import nl.pi.radio.repositories.StationRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.Map;
+
 @Service
 @Slf4j
 public class RadioService {
@@ -79,6 +81,7 @@ public class RadioService {
 
     private RadioStatus currentStatus() {
         String title = state == RadioState.PLAYING ? mpvPlayer.mediaTitle() : null;
-        return new RadioStatus(state, currentStation, title);
+        Map<String, String> metadata = state == RadioState.PLAYING ? mpvPlayer.metadata() : null;
+        return new RadioStatus(state, currentStation, title, metadata);
     }
 }

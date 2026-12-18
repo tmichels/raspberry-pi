@@ -14,6 +14,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,14 +42,17 @@ class RadioServiceTest {
         when(stationRepository.findRandomStation()).thenReturn(station);
         when(mpvPlayer.play(station.urlResolved())).thenReturn(true);
         when(mpvPlayer.mediaTitle()).thenReturn("Live title");
+        Map<String, String> metadata = Map.of("artist", "Live artist");
+        when(mpvPlayer.metadata()).thenReturn(metadata);
 
         RadioStatus result = radioService.play();
 
-        assertThat(result).isEqualTo(new RadioStatus(RadioState.PLAYING, station, "Live title"));
+        assertThat(result).isEqualTo(new RadioStatus(RadioState.PLAYING, station, "Live title", metadata));
         InOrder order = inOrder(stationRepository, mpvPlayer);
         order.verify(stationRepository).findRandomStation();
         order.verify(mpvPlayer).play(station.urlResolved());
         order.verify(mpvPlayer).mediaTitle();
+        order.verify(mpvPlayer).metadata();
         assertThat(radioService.status()).isEqualTo(result);
     }
 
@@ -92,14 +96,16 @@ class RadioServiceTest {
         Station station = station("Station during load");
         when(stationRepository.findRandomStation()).thenAnswer(invocation -> {
             assertThat(radioService.status())
-                    .isEqualTo(new RadioStatus(RadioState.LOADING, null, null));
+                    .isEqualTo(new RadioStatus(RadioState.LOADING, null, null, null));
             verify(mpvPlayer, never()).mediaTitle();
+            verify(mpvPlayer, never()).metadata();
             return station;
         });
         when(mpvPlayer.play(station.urlResolved())).thenAnswer(invocation -> {
             assertThat(radioService.status())
-                    .isEqualTo(new RadioStatus(RadioState.LOADING, station, null));
+                    .isEqualTo(new RadioStatus(RadioState.LOADING, station, null, null));
             verify(mpvPlayer, never()).mediaTitle();
+            verify(mpvPlayer, never()).metadata();
             return true;
         });
 
@@ -120,7 +126,7 @@ class RadioServiceTest {
                 .isInstanceOf(RadioPlayTimeoutException.class)
                 .hasMessage("Afspeelverzoek heeft de maximale wachttijd overschreden.");
 
-        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null));
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
         verify(stationRepository).findRandomStation();
         verify(mpvPlayer).play(station.urlResolved());
         verify(mpvPlayer, never()).mediaTitle();
@@ -128,7 +134,7 @@ class RadioServiceTest {
 
     @Test
     void statusDoesNotRequestATitleWhenStopped() {
-        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null));
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
         verify(mpvPlayer, never()).mediaTitle();
     }
 
@@ -137,7 +143,7 @@ class RadioServiceTest {
         radioService.stop();
         radioService.stop();
 
-        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null));
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
         verify(mpvPlayer, org.mockito.Mockito.times(2)).stop();
         verify(mpvPlayer, never()).mediaTitle();
     }

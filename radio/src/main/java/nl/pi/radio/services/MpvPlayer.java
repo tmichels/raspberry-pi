@@ -8,7 +8,9 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @Component
@@ -89,25 +91,39 @@ public class MpvPlayer {
         processManager.terminate(session);
     }
 
-    /**
-     * Vraagt de actuele mpv-titel op; ontbrekende en uitsluitend witruimte
-     * bevattende titels worden als null weergegeven.
-     */
     public String mediaTitle() {
+        JsonNode data = property("media-title");
+        if (data == null || !data.isString()) {
+            return null;
+        }
+        String title = data.asString();
+        return title.isBlank() ? null : title;
+    }
+
+    public Map<String, String> metadata() {
+        JsonNode data = property("metadata");
+        if (data == null || !data.isObject()) {
+            return null;
+        }
+        Map<String, String> metadata = new LinkedHashMap<>();
+        data.properties().forEach(entry -> metadata.put(entry.getKey(), entry.getValue().asString()));
+        return metadata;
+    }
+
+    private JsonNode property(String name) {
         var session = processManager.current();
         if (session == null) {
             return null;
         }
         try {
-            JsonNode response = session.send(List.of("get_property", "media-title"), properties.mpv().ipcTimeout());
+            JsonNode response = session.send(List.of("get_property", name), properties.mpv().ipcTimeout());
             JsonNode data = response.get("data");
-            if (!isSuccess(response) || data == null || !data.isString()) {
+            if (!isSuccess(response) || data == null) {
                 return null;
             }
-            String title = data.asString();
-            return title.isBlank() ? null : title;
+            return data;
         } catch (MpvPlayerException exception) {
-            log.warn("Could not read mpv media-title", exception);
+            log.warn("Could not read mpv property {}", name, exception);
             return null;
         }
     }

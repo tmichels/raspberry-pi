@@ -22,6 +22,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.InputStream;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,7 +67,7 @@ class RadioControllerTest {
     @Test
     void playReturnsTheCompleteStationContractAndAnExplicitNullTitle() throws Exception {
         Station station = stationFixture();
-        when(radioService.play()).thenReturn(new RadioStatus(RadioState.PLAYING, station, null));
+        when(radioService.play()).thenReturn(new RadioStatus(RadioState.PLAYING, station, null, null));
 
         String response = mvc.perform(post("/api/radio/play").with(jwt()))
                 .andExpect(status().isOk())
@@ -76,6 +77,8 @@ class RadioControllerTest {
         JsonNode json = objectMapper.readTree(response);
         assertThat(json.has("title")).isTrue();
         assertThat(json.get("title").isNull()).isTrue();
+        assertThat(json.has("metadata")).isTrue();
+        assertThat(json.get("metadata").isNull()).isTrue();
         assertStationFieldsPresent(json.path("station"));
         assertThat(json.path("station")).isEqualTo(objectMapper.valueToTree(station));
         verify(radioService).play();
@@ -84,12 +87,16 @@ class RadioControllerTest {
     @Test
     void statusReturnsACompleteStatusObject() throws Exception {
         Station station = stationFixture();
-        when(radioService.status()).thenReturn(new RadioStatus(RadioState.PLAYING, station, "Live title"));
+        Map<String, String> metadata = Map.of("title", "Live title", "artist", "Live artist");
+        when(radioService.status()).thenReturn(
+                new RadioStatus(RadioState.PLAYING, station, "Live title", metadata));
 
         String response = mvc.perform(get("/api/radio/status").with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("PLAYING"))
                 .andExpect(jsonPath("$.title").value("Live title"))
+                .andExpect(jsonPath("$.metadata.title").value("Live title"))
+                .andExpect(jsonPath("$.metadata.artist").value("Live artist"))
                 .andReturn().getResponse().getContentAsString();
 
         JsonNode json = objectMapper.readTree(response);
@@ -176,6 +183,7 @@ class RadioControllerTest {
         assertThat(radioStatus.has("state")).isTrue();
         assertThat(radioStatus.has("station")).isTrue();
         assertThat(radioStatus.has("title")).isTrue();
+        assertThat(radioStatus.has("metadata")).isTrue();
         JsonNode stationSchema = schemas.path("Station").path("properties");
         STATION_FIELDS.forEach(field -> assertThat(stationSchema.has(field)).as(field).isTrue());
         assertThat(contract.at("/components/securitySchemes/bearerAuth/scheme").asString())

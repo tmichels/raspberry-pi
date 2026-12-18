@@ -184,6 +184,23 @@ class MpvPlayerTest {
     }
 
     @Test
+    void returnsMetadataFromMpv() {
+        FakeMpvFactory factory = new FakeMpvFactory(tempDir.resolve("metadata.sock"), request -> {
+            if ("metadata".equals(propertyName(request))) {
+                return response(request, "success",
+                        Map.of("title", "Live title", "artist", "Live artist"));
+            }
+            return response(request, "success", false);
+        });
+        MpvPlayer player = player(factory, Duration.ofSeconds(1), Duration.ofMillis(100));
+        player.play("https://stream.test/live");
+
+        assertThat(player.metadata()).containsOnly(
+                Map.entry("title", "Live title"), Map.entry("artist", "Live artist"));
+        player.close();
+    }
+
+    @Test
     void observesProcessLossAndStartsAgainOnlyForTheNextPlayRequest() throws Exception {
         AtomicInteger startCount = new AtomicInteger();
         FakeMpvFactory factory = new FakeMpvFactory(tempDir.resolve("loss.sock"), request -> {

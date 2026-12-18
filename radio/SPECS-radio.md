@@ -58,7 +58,7 @@ roept het script niet aan en heeft het niet nodig om te draaien.
 | `repositories` | `StationRepository` | Haalt een station op via de Radio Browser-API. |
 | `config` | `RadioProperties`, `SecurityConfig` | Configuratie en beveiliging. |
 | `models` | `Station` | Record met alle Radio Browser-velden; leest het Radio Browser-formaat in en dient als stationmodel in de eigen API. |
-| `models` | `RadioStatus` | Uitgaand statusobject met `state`, `station` en `title`. |
+| `models` | `RadioStatus` | Uitgaand statusobject met `state`, `station`, `title` en `metadata`. |
 
 - Constructor-injectie; `StationRepository` probeert de API-servers in de
   volgorde die de serverontdekking levert: willekeurig in productie, vast in tests.
@@ -212,6 +212,7 @@ Radio Browser levert zelf geen officieel OpenAPI-contract voor deze API.
 | Speelt het af? | `{"command":["get_property","core-idle"]}` → `false` betekent afspelen |
 | Is de speler leeg? | `{"command":["get_property","idle-active"]}` |
 | Programmatitel | `{"command":["get_property","media-title"]}` |
+| Streammetadata | `{"command":["get_property","metadata"]}` |
 
 - Als `media-title` ontbreekt, `null` is of een lege of uitsluitend uit
   witruimte bestaande string bevat, wordt in `RadioStatus.title` `null`
@@ -219,6 +220,9 @@ Radio Browser levert zelf geen officieel OpenAPI-contract voor deze API.
   behouden. Bij `STOPPED` en `LOADING` wordt nooit een titel opgevraagd en blijft
   `title` `null`. IPC-fouten bij het ophalen van de titel krijgen geen aparte
   afhandeling.
+- `metadata` wordt op dezelfde momenten als `media-title` opgevraagd en als
+  object met tekstwaarden in `RadioStatus.metadata` teruggegeven, bijvoorbeeld
+  `icy-title` of `artist`. Levert mpv geen object, dan is `metadata` `null`.
 - De deadline per station begint bij het versturen van `loadfile`. Zodra mpv
   dit bevestigt, controleert `MpvPlayer` meteen `core-idle` en daarna elke
   seconde, totdat `false` is ontvangen of de deadline is bereikt. Wachten op
@@ -262,7 +266,10 @@ volgt HTTP 200:
     "homepage": "https://www.nporadio1.nl",
     "url": "https://icecast.omroep.nl/radio1-bb-mp3"
   },
-  "title": "NOS Journaal"
+  "title": "NOS Journaal",
+  "metadata": {
+    "icy-title": "NOS Journaal"
+  }
 }
 ```
 
@@ -280,15 +287,15 @@ dan volgt HTTP 500.
 ### `GET /api/radio/status`
 
 Response HTTP 200 met dezelfde structuur als bij `play`. Bij `PLAYING`
-wordt `title` bij iedere aanvraag opnieuw bij mpv opgevraagd, zodat een
+worden `title` en `metadata` bij iedere aanvraag opnieuw bij mpv opgevraagd, zodat een
 gewijzigde programmatitel zichtbaar is. Het natuurlijke einde van een stream
 terwijl mpv blijft draaien krijgt geen aparte afhandeling.
 
-| `state` | Betekenis | `station` en `title` |
+| `state` | Betekenis | `station`, `title` en `metadata` |
 |---|---|---|
 | `STOPPED` | Er speelt niets. | `null` |
-| `LOADING` | Een play-verzoek loopt, er speelt nog niets. | `station` gevuld zodra een poging een station heeft, anders `null`; `title` `null` |
-| `PLAYING` | Station speelt. | `station` gevuld; `title` bevat de actuele mpv-media-titel als mpv een niet-lege titel levert, anders `null` |
+| `LOADING` | Een play-verzoek loopt, er speelt nog niets. | `station` gevuld zodra een poging een station heeft, anders `null`; `title` en `metadata` `null` |
+| `PLAYING` | Station speelt. | `station` gevuld; `title` bevat de actuele mpv-media-titel als mpv een niet-lege titel levert, anders `null`; `metadata` bevat de mpv-metadata of `null` |
 
 ### Beveiliging
 
@@ -320,9 +327,9 @@ tussentijdse response.
       poging. Elke fout wordt zo behandeld; `MpvPlayer` ruimt een mislukte
       laadpoging zelf op.
 5. Het station speelt: de status wordt `PLAYING`. `MpvPlayer` vraagt
-   `media-title` op.
+   `media-title` en `metadata` op.
 6. De controller geeft HTTP 200 terug met `state` `PLAYING`, het volledige
-   `station` en `title`.
+   `station`, `title` en `metadata`.
 
 Het totale tijdsbudget loopt vanaf `RadioService.play()`. Na het verstrijken
 ervan wordt geen nieuwe poging gestart; een lopende poging mag nog afmaken.
@@ -371,9 +378,9 @@ titel. Voorbeeld na het verstrijken van de totale tijdslimiet:
 
 1. Tokenvalidatie zoals bij play.
 2. `RadioService` leest de in-memory status en het huidige station.
-3. Bij `PLAYING` vraagt `MpvPlayer` direct `media-title` op. Bij `STOPPED`
+3. Bij `PLAYING` vraagt `MpvPlayer` direct `media-title` en `metadata` op. Bij `STOPPED`
    en `LOADING` wordt mpv niet aangesproken.
-4. HTTP 200 met `state`, `station` en `title` volgens de tabel onder
+4. HTTP 200 met `state`, `station`, `title` en `metadata` volgens de tabel onder
    [`GET /api/radio/status`](#get-apiradiostatus).
 
 ### Gelijktijdige verzoeken
