@@ -222,3 +222,109 @@ button:focus-visible,
   min-height: 1.35em;
   white-space: pre;
 }
+
+.radio-screen {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 720px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  min-width: 0;
+}
+
+.radio-error {
+  margin: 0;
+  padding: 8px 12px;
+  color: #b00020;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-color-scheme: dark) {
+  .radio-error {
+    color: #ffb4ab;
+  }
+}
+
+.radio-station {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px 16px;
+  margin: 16px 12px;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 6px;
+  min-width: 0;
+}
+
+.radio-station > :not(.radio-favicon) {
+  grid-column: 1;
+}
+
+.radio-station h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.radio-station--with-favicon {
+  grid-template-columns: minmax(0, 1fr) 48px;
+}
+
+.radio-favicon {
+  grid-column: 2;
+  grid-row: 1;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  justify-self: end;
+}
+
+.radio-station-info {
+  min-width: 0;
+  grid-column: 1;
+}
+
+.radio-details {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 0;
+  min-width: 0;
+}
+
+.radio-details > div {
+  display: grid;
+  grid-template-columns: minmax(72px, auto) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.radio-details dt {
+  font-weight: 600;
+}
+
+.radio-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.radio-screen button:disabled {
+  border-style: dashed;
+}
+
+@media (max-width: 360px) {
+  .log-header {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
+
+  .log-actions {
+    gap: 6px;
+  }
+
+  .log-actions button {
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+}

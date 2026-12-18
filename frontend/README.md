@@ -9,8 +9,10 @@ vernieuwd. De clientconfiguratie staat in de
 
 Vereist Node.js 26 LTS met npm en een draaiende backend.
 
-`frontend/.env` bevat het backendadres voor lokaal ontwikkelen.
-Vite leest dit bestand automatisch.
+`frontend/.env` bevat de adressen voor backend en radio voor lokaal
+ontwikkelen. Vite leest dit bestand automatisch; `RADIO_URL` is standaard
+`http://127.0.0.1:8082`. Draait de radio-app lokaal (bijv. vanuit IntelliJ)
+op een andere poort, overschrijf dan `RADIO_URL` in `frontend/.env.local`.
 Gebruik in IntelliJ een npm-runconfiguratie voor `dev`, met `frontend` als
 werkmap.
 
@@ -21,6 +23,8 @@ npm run dev
 
 Open `http://localhost:5173`; je wordt doorgestuurd naar Keycloak.
 De Keycloak-URL staat vast in `src/auth.ts` en is in elke omgeving hetzelfde.
+Na het inloggen kun je onder **Muziek** Radio openen om een willekeurig
+station af te spelen, te stoppen of de actuele status te bekijken.
 
 De frontend gebruikt PKCE (*Proof Key for Code Exchange*) bij het inloggen.
 De browser maakt voor elke login een willekeurige code en stuurt eerst alleen
@@ -49,7 +53,7 @@ de [Keycloak-handleiding](../keycloak/README.md).
 ```sh
 npm test
 npm run build
-BACKEND_URL=http://127.0.0.1:8080 npm run preview
+BACKEND_URL=http://127.0.0.1:8080 RADIO_URL=http://127.0.0.1:8082 npm run preview
 ```
 
 De build controleert TypeScript en schrijft naar `dist`.

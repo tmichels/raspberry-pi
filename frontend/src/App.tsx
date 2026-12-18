@@ -2,20 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getUsername, logout } from './auth';
 import JournalLogView from './JournalLogView';
 import { JOURNAL_LOG_MESSAGES } from './journalLogMessages';
+import RadioView from './RadioView';
+import { RADIO_MESSAGES } from './radioMessages';
 
 export default function App() {
   const [status, setStatus] = useState('');
-  const [showLogs, setShowLogs] = useState(false);
+  const [activeView, setActiveView] = useState<'home' | 'logs' | 'radio'>('home');
   const logButtonRef = useRef<HTMLButtonElement>(null);
+  const radioButtonRef = useRef<HTMLButtonElement>(null);
   const hasPushedHistoryRef = useRef(false);
-  const shouldRestoreFocusRef = useRef(false);
+  const shouldRestoreFocusRef = useRef<'logs' | 'radio' | null>(null);
 
   useEffect(() => {
     function handlePopState() {
       if (hasPushedHistoryRef.current) {
         hasPushedHistoryRef.current = false;
-        shouldRestoreFocusRef.current = true;
-        setShowLogs(false);
+        shouldRestoreFocusRef.current = activeView === 'logs' || activeView === 'radio' ? activeView : null;
+        setActiveView('home');
       }
     }
 
@@ -23,14 +26,15 @@ export default function App() {
     return () => {
       window.removeEventListener('popstate', handlePopState);
     };
-  }, []);
+  }, [activeView]);
 
   useEffect(() => {
-    if (!showLogs && shouldRestoreFocusRef.current) {
-      shouldRestoreFocusRef.current = false;
-      logButtonRef.current?.focus();
+    if (activeView === 'home' && shouldRestoreFocusRef.current) {
+      const view = shouldRestoreFocusRef.current;
+      shouldRestoreFocusRef.current = null;
+      (view === 'logs' ? logButtonRef : radioButtonRef).current?.focus();
     }
-  }, [showLogs]);
+  }, [activeView]);
 
   async function handleLogout() {
     try {
@@ -43,20 +47,30 @@ export default function App() {
   function handleOpenLogs() {
     window.history.pushState({ view: 'journal-logs' }, '', window.location.href);
     hasPushedHistoryRef.current = true;
-    setShowLogs(true);
+    setActiveView('logs');
   }
 
-  const handleBackFromLogs = useCallback(() => {
+  function handleOpenRadio() {
+    window.history.pushState({ view: 'radio' }, '', window.location.href);
+    hasPushedHistoryRef.current = true;
+    setActiveView('radio');
+  }
+
+  const handleBack = useCallback(() => {
     if (hasPushedHistoryRef.current) {
       window.history.back();
       return;
     }
-    shouldRestoreFocusRef.current = true;
-    setShowLogs(false);
-  }, []);
+    const view = activeView;
+    shouldRestoreFocusRef.current = view === 'logs' || view === 'radio' ? view : null;
+    setActiveView('home');
+  }, [activeView]);
 
-  if (showLogs) {
-    return <JournalLogView onBack={handleBackFromLogs} />;
+  if (activeView === 'logs') {
+    return <JournalLogView onBack={handleBack} />;
+  }
+  if (activeView === 'radio') {
+    return <RadioView onBack={handleBack} />;
   }
 
   return (
@@ -66,6 +80,9 @@ export default function App() {
         <div className="music-actions">
           <a className="home-link" href="/stream">Stream</a>
           <a className="home-link" href="/denon">Denon</a>
+          <button ref={radioButtonRef} type="button" onClick={handleOpenRadio}>
+            {RADIO_MESSAGES.openButton}
+          </button>
         </div>
       </section>
       <section className="home-section" aria-labelledby="system-heading">

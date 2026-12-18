@@ -1,0 +1,31 @@
+export const RADIO_MESSAGES = {
+  openButton: 'Radio',
+  title: 'Radio',
+  backButton: 'Terug',
+  playButton: 'Play',
+  newStationButton: 'Ander station',
+  stopButton: 'Stop',
+  statusButton: 'Status',
+
+  statusLoading: 'Status ophalen…',
+  statusSearching: 'Station zoeken…',
+  statusStopping: 'Stoppen…',
+  statusStopped: 'Gestopt',
+  statusStationLoading: 'Station laden…',
+  statusPlaying: 'Speelt',
+  statusUnknown: 'Status onbekend',
+
+  noTitle: 'Geen titel beschikbaar',
+  titleLabel: 'Titel',
+  countryLabel: 'Land',
+  languageLabel: 'Taal',
+  tagsLabel: 'Tags',
+  qualityLabel: 'Kwaliteit',
+  websiteLabel: 'Website',
+  streamLabel: 'Stream',
+
+  errorSessionExpired: 'Je sessie is verlopen of ongeldig. Herlaad de pagina om opnieuw in te loggen.',
+  errorHttpStatus: (status: number) => `Radio-actie mislukt (HTTP ${status}).`,
+  errorNetwork: 'Radio niet bereikbaar. Probeer het later opnieuw.',
+  errorUnexpectedResponse: 'Onverwacht antwoord van de radio.',
+} as const;

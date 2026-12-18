@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import { getAccessToken, logout } from './auth';
 import { JOURNAL_LOG_MESSAGES } from './journalLogMessages';
+import { RADIO_MESSAGES } from './radioMessages';
 
 vi.mock('./auth', () => ({
   getUsername: () => 'donna-user',
@@ -69,7 +70,9 @@ describe('Raspberry Pi bediening', () => {
   it('opens log screen with pushState, focuses title, and restores focus on Terug and popstate', async () => {
     const pushStateSpy = vi.spyOn(window.history, 'pushState');
     const backSpy = vi.spyOn(window.history, 'back');
+    backSpy.mockImplementation(() => undefined);
     const startUrl = window.location.href;
+    const initialTokenCalls = vi.mocked(getAccessToken).mock.calls.length;
 
     render(<App />);
     const openBtn = screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.openButton });
@@ -81,11 +84,12 @@ describe('Raspberry Pi bediening', () => {
 
     const logTitle = screen.getByRole('heading', { name: JOURNAL_LOG_MESSAGES.title });
     expect(document.activeElement).toBe(logTitle);
-    await waitFor(() => expect(getAccessToken).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(getAccessToken).toHaveBeenCalledTimes(initialTokenCalls + 1));
 
     // Clicking Terug uses history.back() and restores focus on TomTom Sync Log
     fireEvent.click(screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.backButton }));
     expect(backSpy).toHaveBeenCalledTimes(1);
+    fireEvent(window, new PopStateEvent('popstate'));
 
     await waitFor(() => {
       expect(screen.queryByRole('heading', { name: 'Raspberry Pi bediening' })).toBeNull();
@@ -105,5 +109,45 @@ describe('Raspberry Pi bediening', () => {
     expect(document.activeElement).toBe(
       screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.openButton }),
     );
+  });
+
+  it('opens Radio as an in-app history view and restores focus after browser back', async () => {
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ state: 'STOPPED', station: null, title: null }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    const pushStateSpy = vi.spyOn(window.history, 'pushState');
+    const backSpy = vi.spyOn(window.history, 'back');
+    backSpy.mockImplementation(() => undefined);
+    const startUrl = window.location.href;
+    const initialTokenCalls = vi.mocked(getAccessToken).mock.calls.length;
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: RADIO_MESSAGES.openButton }));
+
+    expect(pushStateSpy).toHaveBeenCalledTimes(1);
+    expect(pushStateSpy.mock.calls[0][2]).toBe(startUrl);
+    const title = screen.getByRole('heading', { name: RADIO_MESSAGES.title });
+    expect(document.activeElement).toBe(title);
+    await waitFor(() => expect(getAccessToken).toHaveBeenCalledTimes(initialTokenCalls + 1));
+
+    fireEvent(window, new PopStateEvent('popstate'));
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: RADIO_MESSAGES.openButton })).toBeDefined();
+    });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: RADIO_MESSAGES.openButton }));
+    expect(screen.queryByRole('heading', { name: RADIO_MESSAGES.title })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: RADIO_MESSAGES.openButton }));
+    await waitFor(() => expect(getAccessToken).toHaveBeenCalledTimes(initialTokenCalls + 2));
+    fireEvent.click(screen.getByRole('button', { name: RADIO_MESSAGES.backButton }));
+    expect(backSpy).toHaveBeenCalledTimes(1);
+    fireEvent(window, new PopStateEvent('popstate'));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: RADIO_MESSAGES.openButton }));
+    });
+    expect(pushStateSpy).toHaveBeenCalledTimes(2);
   });
 });
