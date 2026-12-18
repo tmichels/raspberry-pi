@@ -20,7 +20,7 @@ roept het script niet aan en heeft het niet nodig om te draaien.
 
 | Stap in `radio.sh` | Equivalent in de applicatie |
 |---|---|
-| Willekeurig station zoeken | `GET /json/stations/search?order=random&limit=1&hidebroken=true` via Spring `RestClient`. |
+| Willekeurig station zoeken | `GET /json/stats` voor het stationaantal en daarna `GET /json/stations/search?order=name&offset={willekeurig}&limit=1&hidebroken=true` via Spring `RestClient`. |
 | Toon `naam \| landcode languagecodes \| homepage` | Gegevens in de API-response en een INFO-logregel in hetzelfde formaat. |
 | Start `mocp -S` als de server niet draait | Start `mpv` als het proces niet draait. |
 | `mocp -l <url>` | IPC-commando `loadfile <url> replace`. |
@@ -96,7 +96,10 @@ en `spring.security.oauth2.resourceserver.jwt.audiences=pi`.
 ## Radio Browser-API
 
 ```http
-GET https://{server}/json/stations/search?order=random&limit=1&hidebroken=true
+GET https://{server}/json/stats
+User-Agent: {user-agent}
+
+GET https://{server}/json/stations/search?order=name&offset={offset}&limit=1&hidebroken=true
 User-Agent: {user-agent}
 ```
 
@@ -106,10 +109,16 @@ lookups uit binnen de `discovery-timeout`. Sla adressen zonder reverse-DNS-naam
 over, ontdubbel de hostnamen en probeer ze elk eenmaal in willekeurige volgorde
 via HTTPS. Gebruik geen vast ingestelde fallbackserver zoals `de1`.
 
-De API kiest met `order=random` een willekeurig station; de applicatie berekent
-geen offset. Gebruik het eerste station uit de JSON-array. Probeer de volgende
+Radio Browser cachet identieke zoekopdrachten (`cache_ttl` in `/json/config`),
+waardoor `order=random` binnen die periode steeds hetzelfde station oplevert.
+De applicatie kiest daarom per server zelf een willekeurige `offset` van `0`
+tot het `stations`-aantal uit `/json/stats` en sorteert stabiel op naam.
+Doordat `stations` ook defecte stations telt, kan een offset buiten de
+gefilterde lijst vallen; die lege array wordt als gewone fout behandeld.
+Gebruik het eerste station uit de JSON-array. Probeer de volgende
 server bij een netwerkfout, een `request-timeout`, een niet-succesvolle
-HTTP-status, ongeldige JSON, een lege array of een station met ontbrekende,
+HTTP-status, ongeldige JSON, een ontbrekend of niet-positief stationaantal,
+een lege array of een station met ontbrekende,
 lege of blanco `url_resolved`. Val niet terug op `url`. Pas een bruikbaar
 station telt als afspeelpoging. Houd niet bij welke stations eerder in
 hetzelfde verzoek zijn geprobeerd: een herhaling telt als gewone poging.

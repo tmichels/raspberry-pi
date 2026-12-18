@@ -1,5 +1,6 @@
 package nl.pi.radio.repositories;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.extern.slf4j.Slf4j;
 import nl.pi.radio.config.RadioProperties;
 import nl.pi.radio.models.Station;
@@ -10,12 +11,14 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 @Repository
 @Slf4j
 public class StationRepository {
 
     private static final String SEARCH_PATH = "/json/stations/search";
+    private static final String STATS_PATH = "/json/stats";
 
     private final RestClient restClient;
     private final StationServerDiscovery discovery;
@@ -49,12 +52,24 @@ public class StationRepository {
         throw new StationRepositoryException("No Radio Browser server returned a usable station");
     }
 
+    /**
+     * Kiest lokaal een willekeurige offset binnen het stationaantal van de server.
+     * Radio Browser cachet identieke zoekopdrachten, waardoor {@code order=random}
+     * herhaald hetzelfde station oplevert.
+     */
     private Station requestStation(String server) {
+        Integer stationCount = requestStationCount(server);
+        if (stationCount == null || stationCount <= 0) {
+            log.warn("Radio Browser server {} reported no stations: {}", server, stationCount);
+            return null;
+        }
+        int offset = ThreadLocalRandom.current().nextInt(stationCount);
         String uri = UriComponentsBuilder.newInstance()
                 .scheme("https")
                 .host(server)
                 .path(SEARCH_PATH)
-                .queryParam("order", "random")
+                .queryParam("order", "name")
+                .queryParam("offset", offset)
                 .queryParam("limit", 1)
                 .queryParam("hidebroken", "true")
                 .build()
@@ -65,5 +80,24 @@ public class StationRepository {
                 .retrieve()
                 .body(Station[].class);
         return stations == null || stations.length == 0 ? null : stations[0];
+    }
+
+    private Integer requestStationCount(String server) {
+        String uri = UriComponentsBuilder.newInstance()
+                .scheme("https")
+                .host(server)
+                .path(STATS_PATH)
+                .build()
+                .toUriString();
+        ServerStats stats = restClient.get()
+                .uri(uri)
+                .header("User-Agent", properties.userAgent())
+                .retrieve()
+                .body(ServerStats.class);
+        return stats == null ? null : stats.stations();
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record ServerStats(Integer stations) {
     }
 }
