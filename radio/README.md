@@ -80,6 +80,10 @@ omgevingsvariabelen worden overschreven:
 ## Audio
 
 De container koppelt `/dev/snd` en gebruikt `group_add: ["keep-groups"]`.
+Compose stelt `RADIO_MPV_AUDIO_DEVICE` in op
+`alsa/plughw:CARD=sndrpihifiberry,DEV=0`, zodat mpv rechtstreeks via ALSA
+naar de HiFiBerry speelt in plaats van naar de standaarduitgang (mogelijk HDMI).
+Controleer met `aplay -l` of de kaartnaam klopt voor jouw Pi.
 Start de container met rootless Podman als gebruiker die toegang heeft tot
 de `audio`-groep; controleer op de Pi met `id` en `ls -l /dev/snd`. De
 audiohardware en hoorbare weergave zijn alleen op de Pi te controleren.

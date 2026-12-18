@@ -58,6 +58,8 @@ services:
     devices:
       - "/dev/snd:/dev/snd"
     group_add: ["keep-groups"]
+    environment:
+      - RADIO_MPV_AUDIO_DEVICE=alsa/plughw:CARD=sndrpihifiberry,DEV=0
     extra_hosts:
       - login.thomasmichels.nl:host-gateway
     ports:
