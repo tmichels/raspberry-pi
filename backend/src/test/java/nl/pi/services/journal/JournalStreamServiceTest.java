@@ -71,8 +71,8 @@ class JournalStreamServiceTest {
         assertEquals(List.of("journalctl", "--no-pager", "-n", "20", "-f",
                         "_SYSTEMD_USER_UNIT=button-listener.service", "_UID=1000"),
                 command.get());
-        assertEquals(List.of("event:start\ndata:Journalstream gestart\n\n", "event:line\ndata:eerste\n\n",
-                "event:line\ndata:\n\n", "event:line\ndata:laatste\n\n", "event:exit\ndata:7\n\n"),
+        assertEquals(List.of("event:start\ndata: Journalstream gestart\n\n", "event:line\ndata: eerste\n\n",
+                "event:line\ndata: \n\n", "event:line\ndata: laatste\n\n", "event:exit\ndata: 7\n\n"),
                 List.copyOf(events));
         verify(process).destroyForcibly();
     }
@@ -194,7 +194,7 @@ class JournalStreamServiceTest {
         output.write("nieuwe regel\n".getBytes(StandardCharsets.UTF_8));
         output.flush();
         verify(emitter, timeout(2000).times(2)).send(any(SseEmitter.SseEventBuilder.class));
-        assertTrue(events.contains("event:line\ndata:nieuwe regel\n\n"));
+        assertTrue(events.contains("event:line\ndata: nieuwe regel\n\n"));
 
         callback.getValue().run();
         verify(process, timeout(2000)).destroyForcibly();
@@ -212,7 +212,7 @@ class JournalStreamServiceTest {
 
         service.streamButtonListenerLog();
         verify(emitter, timeout(2000)).complete();
-        assertEquals(List.of("event:error\ndata:Journalstream mislukt\n\n"), List.copyOf(events));
+        assertEquals(List.of("event:error\ndata: Journalstream mislukt\n\n"), List.copyOf(events));
     }
 
     @Test
@@ -224,10 +224,10 @@ class JournalStreamServiceTest {
 
         service.streamButtonListenerLog();
         verify(emitter, timeout(2000)).complete();
-        assertEquals(List.of("event:start\ndata:Journalstream gestart\n\n",
-                "event:line\ndata:" + "x".repeat(16_385) + "\n\n",
-                "event:line\ndata:volgende\n\n",
-                "event:exit\ndata:0\n\n"), List.copyOf(events));
+        assertEquals(List.of("event:start\ndata: Journalstream gestart\n\n",
+                "event:line\ndata: " + "x".repeat(16_385) + "\n\n",
+                "event:line\ndata: volgende\n\n",
+                "event:exit\ndata: 0\n\n"), List.copyOf(events));
         verify(process).destroyForcibly();
     }
 
@@ -240,7 +240,7 @@ class JournalStreamServiceTest {
 
         service.streamButtonListenerLog();
         verify(emitter, timeout(2000)).complete();
-        assertTrue(events.contains("event:line\ndata:" + "x".repeat(16_383) + "😀\n\n"));
+        assertTrue(events.contains("event:line\ndata: " + "x".repeat(16_383) + "😀\n\n"));
     }
 
     @Test
@@ -291,8 +291,8 @@ class JournalStreamServiceTest {
         var result = mvc.perform(get("/journal")).andExpect(request().asyncStarted()).andReturn();
         result.getAsyncResult(2000);
         mvc.perform(asyncDispatch(result))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("event:line\ndata:regel")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("event:exit\ndata:7")));
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("event:line\ndata: regel")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("event:exit\ndata: 7")));
         verify(process, timeout(2000)).destroyForcibly();
     }
 
@@ -418,7 +418,7 @@ class JournalStreamServiceTest {
         service.streamButtonListenerLog();
         verify(emitter, timeout(15000)).complete();
         assertEquals(10_001, events.stream().filter(event -> event.startsWith("event:line")).count());
-        assertTrue(events.contains("event:exit\ndata:0\n\n"));
+        assertTrue(events.contains("event:exit\ndata: 0\n\n"));
         verify(process).destroyForcibly();
     }
 

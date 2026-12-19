@@ -76,11 +76,11 @@ class JournalStreamIntegrationTest {
         fixture.allowProcessStart.countDown();
         result.getAsyncResult(5000);
         var response = mvc.perform(asyncDispatch(result)).andExpect(status().isOk()).andReturn().getResponse();
-        assertEquals("event:start\ndata:Journalstream gestart\n\n"
-                        + "event:line\ndata:" + longLine + "\n\n"
-                        + "event:line\ndata:\n\n"
-                        + "event:line\ndata:laatste\n\n"
-                        + "event:exit\ndata:7\n\n",
+        assertEquals("event:start\ndata: Journalstream gestart\n\n"
+                        + "event:line\ndata: " + longLine + "\n\n"
+                        + "event:line\ndata: \n\n"
+                        + "event:line\ndata: laatste\n\n"
+                        + "event:exit\ndata: 7\n\n",
                 response.getContentAsString(StandardCharsets.UTF_8));
         verify(process, timeout(2000)).destroyForcibly();
     }

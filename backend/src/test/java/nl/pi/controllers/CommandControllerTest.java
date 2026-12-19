@@ -82,7 +82,7 @@ class CommandControllerTest {
                 .andExpect(request().asyncStarted())
                 .andReturn();
         mvc.perform(asyncDispatch(result))
-                .andExpect(content().string(containsString("event:line\ndata:testregel\n\n")));
+                .andExpect(content().string(containsString("event:line\ndata: testregel\n\n")));
     }
 
     @Test
