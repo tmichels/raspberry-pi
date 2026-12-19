@@ -68,7 +68,7 @@ class JournalStreamServiceTest {
         assertSame(emitter, service.streamButtonListenerLog());
         verify(emitter, timeout(2000)).complete();
 
-        assertEquals(List.of("journalctl", "--no-pager", "-n", "20", "-f",
+        assertEquals(List.of("journalctl", "--no-pager", "-n", "100", "-f",
                         "_SYSTEMD_USER_UNIT=button-listener.service", "_UID=1000"),
                 command.get());
         assertEquals(List.of("event:start\ndata: Journalstream gestart\n\n", "event:line\ndata: eerste\n\n",
@@ -80,21 +80,21 @@ class JournalStreamServiceTest {
     @Test
     void omitsAnEmptyDirectoryFromTheCommand() throws Exception {
         assertCommandForDirectory("", List.of(
-                "journalctl", "--no-pager", "-n", "20", "-f",
+                "journalctl", "--no-pager", "-n", "100", "-f",
                 "_SYSTEMD_USER_UNIT=button-listener.service", "_UID=1000"));
     }
 
     @Test
     void passesContainerJournalDirectory() throws Exception {
         assertCommandForDirectory("/pi-journal", List.of(
-                "journalctl", "--directory=/pi-journal", "--no-pager", "-n", "20", "-f",
+                "journalctl", "--directory=/pi-journal", "--no-pager", "-n", "100", "-f",
                 "_SYSTEMD_USER_UNIT=button-listener.service", "_UID=1000"));
     }
 
     @Test
     void passesDirectoryWithSpacesAsOneArgument() throws Exception {
         assertCommandForDirectory("/pad met spaties/journal", List.of(
-                "journalctl", "--directory=/pad met spaties/journal", "--no-pager", "-n", "20", "-f",
+                "journalctl", "--directory=/pad met spaties/journal", "--no-pager", "-n", "100", "-f",
                 "_SYSTEMD_USER_UNIT=button-listener.service", "_UID=1000"));
     }
 
@@ -110,28 +110,28 @@ class JournalStreamServiceTest {
 
         assertSame(emitter, service.streamCdRipLog());
         verify(emitter, timeout(2000)).complete();
-        assertEquals(List.of("journalctl", "--directory=/pi-journal", "--no-pager", "-n", "20", "-f",
+        assertEquals(List.of("journalctl", "--directory=/pi-journal", "--no-pager", "-n", "100", "-f",
                 "_SYSTEMD_UNIT=cd-rip.service"), command.get());
     }
 
     @Test
     void bindsMissingEnvironmentProperty() {
         assertBoundCommand(null, List.of(
-                "journalctl", "--no-pager", "-n", "20", "-f",
+                "journalctl", "--no-pager", "-n", "100", "-f",
                 "_SYSTEMD_USER_UNIT=button-listener.service", "_UID=1000"));
     }
 
     @Test
     void bindsEmptyEnvironmentProperty() {
         assertBoundCommand("", List.of(
-                "journalctl", "--no-pager", "-n", "20", "-f",
+                "journalctl", "--no-pager", "-n", "100", "-f",
                 "_SYSTEMD_USER_UNIT=button-listener.service", "_UID=1000"));
     }
 
     @Test
     void bindsEnvironmentPropertyWithSpaces() {
         assertBoundCommand("/pad met spaties/journal", List.of(
-                "journalctl", "--directory=/pad met spaties/journal", "--no-pager", "-n", "20", "-f",
+                "journalctl", "--directory=/pad met spaties/journal", "--no-pager", "-n", "100", "-f",
                 "_SYSTEMD_USER_UNIT=button-listener.service", "_UID=1000"));
     }
 

@@ -39,9 +39,9 @@ Mogelijk heeft de containergebruiker geen rechten om de journal te bekijken.
 Voeg in dat geval de Pi-gebruiker toe aan de groep `systemd-journal` met
 `sudo usermod -aG systemd-journal thomas`. Vanuit de container kun je de laatste
 regels bekijken met
-`journalctl --directory=/pi-journal --no-pager -n 20 _SYSTEMD_USER_UNIT=button-listener.service _UID=1000`.
+`journalctl --directory=/pi-journal --no-pager -n 100 _SYSTEMD_USER_UNIT=button-listener.service _UID=1000`.
 
-Beide beveiligde endpoints sturen de laatste 20 journalregels en volgen
+Beide beveiligde endpoints sturen de laatste 100 journalregels en volgen
 daarna nieuwe regels via SSE:
 
 | Endpoint | Journalfilter |
@@ -49,7 +49,7 @@ daarna nieuwe regels via SSE:
 | `GET /api/commands/journal/button-listener` | `_SYSTEMD_USER_UNIT=button-listener.service _UID=1000` (TomTom Sync Log) |
 | `GET /api/commands/journal/cd-rip` | `_SYSTEMD_UNIT=cd-rip.service` (systeemservice op de Pi) |
 
-De endpoints gebruiken `journalctl --no-pager -n 20 -f`. Het
+De endpoints gebruiken `journalctl --no-pager -n 100 -f`. Het
 directoryargument wordt alleen toegevoegd als `PI_JOURNAL_DIRECTORY` is
 ingesteld. De SSE-events heten `start`, `line`, `exit` en `error`. De client
 moet een bearer-token meesturen, bijvoorbeeld via `fetch`. Beide endpoints

@@ -32,7 +32,7 @@ import java.util.function.Supplier;
 @Slf4j
 @Service
 public class JournalStreamService {
-    private static final List<String> BASE_COMMAND = List.of("journalctl", "--no-pager", "-n", "20", "-f");
+    private static final List<String> BASE_COMMAND = List.of("journalctl", "--no-pager", "-n", "100", "-f");
     private static final int MAX_STREAMS = 4;
     private static final int MAX_STDERR_CHARACTERS = 8192;
     private final Semaphore permits = new Semaphore(MAX_STREAMS);

@@ -55,7 +55,7 @@ public class CommandController {
 
     @GetMapping(value = "/journal/button-listener", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Volg de journalregels van de button-listener",
-            description = "Begint met de laatste 20 regels. Events heten start, line, exit of error.")
+            description = "Begint met de laatste 100 regels. Events heten start, line, exit of error.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "SSE-stream met journalregels.",
                     content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE)),
@@ -68,7 +68,7 @@ public class CommandController {
 
     @GetMapping(value = "/journal/cd-rip", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Volg de journalregels van cd-rip.service",
-            description = "Begint met de laatste 20 regels. Events heten start, line, exit of error.")
+            description = "Begint met de laatste 100 regels. Events heten start, line, exit of error.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "SSE-stream met journalregels.",
                     content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE)),

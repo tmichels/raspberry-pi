@@ -73,7 +73,7 @@ Een succesvolle response is HTTP 200 met `Content-Type: text/event-stream`
 | `exit` | Exitcode als tekst, bijvoorbeeld `0` of `1` | Sluit de verbinding. Toon **Stream beëindigd (exitcode N)**; een niet-nul exitcode is een fout. |
 | `error` | `Journalstream mislukt` | Sluit de verbinding en toon de fout. |
 
-Elke verbinding begint met de laatste maximaal 20 beschikbare journalregels
+Elke verbinding begint met de laatste maximaal 100 beschikbare journalregels
 en volgt daarna nieuwe regels. De backend verstuurt ook SSE-commentaarregels
 zoals `:heartbeat` (momenteel elke vijf seconden) om de verbinding actief te houden.
 De backend staat maximaal vier gelijktijdige streams toe; een extra aanvraag
