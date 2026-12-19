@@ -17,7 +17,7 @@ Gebruik in IntelliJ een npm-runconfiguratie voor `dev`, met `frontend` als
 werkmap.
 
 ```sh
-npm ci
+npm install
 npm run dev
 ```
 
