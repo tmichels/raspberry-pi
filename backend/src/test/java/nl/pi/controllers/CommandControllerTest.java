@@ -40,17 +40,41 @@ class CommandControllerTest {
 
     @Test
     void streamsJournalEventsOnlyForAuthenticatedRequests() throws Exception {
-        mvc.perform(get("/api/commands/journal/button-listener"))
+        var path = "/api/commands/journal/button-listener";
+        assertJournalRequiresAuthentication(path);
+        when(journalStreamService.streamButtonListenerLog()).thenReturn(journalEmitter());
+
+        assertJournalStream(path);
+        verify(journalStreamService).streamButtonListenerLog();
+        verifyNoMoreInteractions(journalStreamService);
+    }
+
+    @Test
+    void streamsCdRipJournalEventsOnlyForAuthenticatedRequests() throws Exception {
+        var path = "/api/commands/journal/cd-rip";
+        assertJournalRequiresAuthentication(path);
+        when(journalStreamService.streamCdRipLog()).thenReturn(journalEmitter());
+
+        assertJournalStream(path);
+        verify(journalStreamService).streamCdRipLog();
+        verifyNoMoreInteractions(journalStreamService);
+    }
+
+    private void assertJournalRequiresAuthentication(String path) throws Exception {
+        mvc.perform(get(path))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(journalStreamService);
+    }
 
+    private SseEmitter journalEmitter() throws Exception {
         var emitter = new SseEmitter();
         emitter.send(SseEmitter.event().name("line").data("testregel", MediaType.TEXT_PLAIN));
         emitter.complete();
-        when(journalStreamService.stream()).thenReturn(emitter);
+        return emitter;
+    }
 
-        var result = mvc.perform(get("/api/commands/journal/button-listener").with(jwt())
-                        .accept(MediaType.TEXT_EVENT_STREAM))
+    private void assertJournalStream(String path) throws Exception {
+        var result = mvc.perform(get(path).with(jwt()).accept(MediaType.TEXT_EVENT_STREAM))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_EVENT_STREAM))
                 .andExpect(header().string("X-Accel-Buffering", "no"))
@@ -59,13 +83,15 @@ class CommandControllerTest {
                 .andReturn();
         mvc.perform(asyncDispatch(result))
                 .andExpect(content().string(containsString("event:line\ndata:testregel\n\n")));
-        verify(journalStreamService).stream();
     }
 
     @Test
     void returnsServiceUnavailableWhenTheStreamLimitIsReached() throws Exception {
-        when(journalStreamService.stream()).thenThrow(new ResponseStatusException(SERVICE_UNAVAILABLE));
+        when(journalStreamService.streamButtonListenerLog()).thenThrow(new ResponseStatusException(SERVICE_UNAVAILABLE));
+        when(journalStreamService.streamCdRipLog()).thenThrow(new ResponseStatusException(SERVICE_UNAVAILABLE));
         mvc.perform(get("/api/commands/journal/button-listener").with(jwt()))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(get("/api/commands/journal/cd-rip").with(jwt()))
                 .andExpect(status().isServiceUnavailable());
     }
 

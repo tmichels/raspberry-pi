@@ -32,9 +32,7 @@ import java.util.function.Supplier;
 @Slf4j
 @Service
 public class JournalStreamService {
-    private static final List<String> BASE_COMMAND = List.of(
-            "journalctl", "--no-pager", "-n", "20", "-f",
-            "_SYSTEMD_USER_UNIT=button-listener.service", "_UID=1000");
+    private static final List<String> BASE_COMMAND = List.of("journalctl", "--no-pager", "-n", "20", "-f");
     private static final int MAX_STREAMS = 4;
     private static final int MAX_STDERR_CHARACTERS = 8192;
     private final Semaphore permits = new Semaphore(MAX_STREAMS);
@@ -44,7 +42,8 @@ public class JournalStreamService {
             0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(MAX_STREAMS));
     private final ScheduledExecutorService heartbeats = Executors.newScheduledThreadPool(MAX_STREAMS);
     private final ProcessStarter processStarter;
-    private final List<String> command;
+    private final List<String> buttonListenerCommand;
+    private final List<String> cdRipCommand;
     private final Supplier<SseEmitter> emitterFactory;
     private final long heartbeatIntervalMillis;
     private boolean shuttingDown;
@@ -69,14 +68,28 @@ public class JournalStreamService {
         this.processStarter = processStarter;
         this.emitterFactory = emitterFactory;
         this.heartbeatIntervalMillis = heartbeatIntervalMillis;
+        this.buttonListenerCommand = journalCommand(directory, "_SYSTEMD_USER_UNIT=button-listener.service", "_UID=1000");
+        this.cdRipCommand = journalCommand(directory, "_SYSTEMD_UNIT=cd-rip.service");
+    }
+
+    private static List<String> journalCommand(String directory, String... filters) {
         var arguments = new ArrayList<>(BASE_COMMAND);
         if (directory != null && !directory.isEmpty()) {
             arguments.add(1, "--directory=" + directory);
         }
-        this.command = List.copyOf(arguments);
+        arguments.addAll(List.of(filters));
+        return List.copyOf(arguments);
     }
 
-    public synchronized SseEmitter stream() {
+    public SseEmitter streamButtonListenerLog() {
+        return stream(buttonListenerCommand);
+    }
+
+    public SseEmitter streamCdRipLog() {
+        return stream(cdRipCommand);
+    }
+
+    private synchronized SseEmitter stream(List<String> command) {
         if (shuttingDown || !permits.tryAcquire()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Journalstream niet beschikbaar.");
         }
@@ -88,7 +101,7 @@ public class JournalStreamService {
             session.emitter.onCompletion(session::close);
             session.emitter.onTimeout(session::close);
             session.emitter.onError(error -> submittedSession.close());
-            workers.execute(() -> run(submittedSession));
+            workers.execute(() -> run(submittedSession, command));
             return session.emitter;
         } catch (RuntimeException exception) {
             if (session != null) {
@@ -100,7 +113,7 @@ public class JournalStreamService {
         }
     }
 
-    private void run(Session session) {
+    private void run(Session session, List<String> command) {
         try {
             if (session.closed.get()) {
                 return;

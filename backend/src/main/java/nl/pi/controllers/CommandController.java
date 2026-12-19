@@ -63,9 +63,26 @@ public class CommandController {
                     content = @Content)
     })
     public ResponseEntity<SseEmitter> buttonListenerJournal() {
+        return journalResponse(journalStreamService.streamButtonListenerLog());
+    }
+
+    @GetMapping(value = "/journal/cd-rip", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @Operation(summary = "Volg de journalregels van cd-rip.service",
+            description = "Begint met de laatste 20 regels. Events heten start, line, exit of error.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "SSE-stream met journalregels.",
+                    content = @Content(mediaType = MediaType.TEXT_EVENT_STREAM_VALUE)),
+            @ApiResponse(responseCode = "503", description = "Het maximum aantal streams is bereikt.",
+                    content = @Content)
+    })
+    public ResponseEntity<SseEmitter> cdRipJournal() {
+        return journalResponse(journalStreamService.streamCdRipLog());
+    }
+
+    private ResponseEntity<SseEmitter> journalResponse(SseEmitter emitter) {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache())
                 .header("X-Accel-Buffering", "no")
-                .body(journalStreamService.stream());
+                .body(emitter);
     }
 }

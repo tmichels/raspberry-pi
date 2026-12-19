@@ -41,13 +41,19 @@ Voeg in dat geval de Pi-gebruiker toe aan de groep `systemd-journal` met
 regels bekijken met
 `journalctl --directory=/pi-journal --no-pager -n 20 _SYSTEMD_USER_UNIT=button-listener.service _UID=1000`.
 
-Het beveiligde endpoint `GET /api/commands/journal/button-listener` voert
-`journalctl [--directory=<PI_JOURNAL_DIRECTORY>] --no-pager -n 20 -f _SYSTEMD_USER_UNIT=button-listener.service _UID=1000`
-uit. Het directoryargument wordt alleen toegevoegd als de variabele gevuld is;
-de UID is vast ingesteld op 1000. Het endpoint geeft
-SSE-events `start`, `line`, `exit` en `error` terug. De client moet een
-bearer-token meesturen, bijvoorbeeld via `fetch`. Er zijn maximaal vier
-gelijktijdige streams; daarna geeft het endpoint HTTP 503.
+Beide beveiligde endpoints sturen de laatste 20 journalregels en volgen
+daarna nieuwe regels via SSE:
+
+| Endpoint | Journalfilter |
+| --- | --- |
+| `GET /api/commands/journal/button-listener` | `_SYSTEMD_USER_UNIT=button-listener.service _UID=1000` (TomTom Sync Log) |
+| `GET /api/commands/journal/cd-rip` | `_SYSTEMD_UNIT=cd-rip.service` (systeemservice op de Pi) |
+
+De endpoints gebruiken `journalctl --no-pager -n 20 -f`. Het
+directoryargument wordt alleen toegevoegd als `PI_JOURNAL_DIRECTORY` is
+ingesteld. De SSE-events heten `start`, `line`, `exit` en `error`. De client
+moet een bearer-token meesturen, bijvoorbeeld via `fetch`. Beide endpoints
+delen een limiet van vier gelijktijdige streams; daarna volgt HTTP 503.
 
 ## Actie en API
 

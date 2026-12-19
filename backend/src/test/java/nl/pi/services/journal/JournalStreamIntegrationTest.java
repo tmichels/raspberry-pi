@@ -111,8 +111,8 @@ class JournalStreamIntegrationTest {
                 return emitter;
             }) {
                 @Override
-                public SseEmitter stream() {
-                    var emitter = super.stream();
+                public SseEmitter streamButtonListenerLog() {
+                    var emitter = super.streamButtonListenerLog();
                     if (fixture.waitForBufferedStart) {
                         try {
                             if (!fixture.startSent.await(5, TimeUnit.SECONDS)) {
