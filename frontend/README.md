@@ -25,6 +25,8 @@ Open `http://localhost:5173`; je wordt doorgestuurd naar Keycloak.
 De Keycloak-URL staat vast in `src/auth.ts` en is in elke omgeving hetzelfde.
 Na het inloggen kun je onder **Muziek** Radio openen om een willekeurig
 station af te spelen, te stoppen of de actuele status te bekijken.
+Onder **Systeem** open je **TomTom Sync Log** of **CD-Rip Log** om de
+journalregels van de bijbehorende Pi-service live te volgen.
 
 De frontend gebruikt PKCE (*Proof Key for Code Exchange*) bij het inloggen.
 De browser maakt voor elke login een willekeurige code en stuurt eerst alleen

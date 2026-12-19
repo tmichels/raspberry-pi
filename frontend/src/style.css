@@ -33,12 +33,11 @@ main,
   font-size: 1.125rem;
 }
 
-.home-section > button,
 .account-actions > button {
   width: 100%;
 }
 
-.music-actions {
+.home-actions {
   display: grid;
   gap: 12px;
 }

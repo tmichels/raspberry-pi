@@ -14,7 +14,7 @@ vi.mock('./auth', () => ({
 beforeEach(() => {
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue(
+    vi.fn().mockImplementation(async () =>
       new Response(new ReadableStream(), {
         status: 200,
         headers: { 'Content-Type': 'text/event-stream' },
@@ -30,19 +30,18 @@ afterEach(() => {
 });
 
 describe('Raspberry Pi bediening', () => {
-  it('shows the signed-in user, navigation links, TomTom Sync Log button, and logout action', () => {
+  it('shows the signed-in user, navigation links, log buttons, and logout action', () => {
     render(<App />);
 
     expect(screen.queryByRole('heading', { name: 'Raspberry Pi bediening' })).toBeNull();
     expect(screen.getByText('Ingelogd als donna-user.')).toBeDefined();
     expect(screen.getByRole('link', { name: 'Stream' }).getAttribute('href')).toBe('/stream');
     expect(screen.getByRole('link', { name: 'Denon' }).getAttribute('href')).toBe('/denon');
-    expect(screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.openButton })).toBeDefined();
     expect(screen.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
     expect(within(screen.getByRole('region', { name: 'Muziek' })).getAllByRole('link')).toHaveLength(2);
-    expect(within(screen.getByRole('region', { name: 'Systeem' })).getByRole('button', {
-      name: JOURNAL_LOG_MESSAGES.openButton,
-    })).toBeDefined();
+    const system = within(screen.getByRole('region', { name: 'Systeem' }));
+    expect(system.getByRole('button', { name: 'TomTom Sync Log' })).toBeDefined();
+    expect(system.getByRole('button', { name: 'CD-Rip Log' })).toBeDefined();
     const account = within(screen.getByRole('region', { name: 'Account' }));
     expect(account.getByText('Ingelogd als donna-user.')).toBeDefined();
     expect(account.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
@@ -67,48 +66,44 @@ describe('Raspberry Pi bediening', () => {
     });
   });
 
-  it('opens log screen with pushState, focuses title, and restores focus on Terug and popstate', async () => {
+  it.each([
+    { button: 'TomTom Sync Log', title: 'Button-listener logs', endpoint: '/api/commands/journal/button-listener' },
+    { button: 'CD-Rip Log', title: 'CD-Rip Log', endpoint: '/api/commands/journal/cd-rip' },
+  ])('opens $button, streams the right journal and restores focus on back', async ({ button, title, endpoint }) => {
     const pushStateSpy = vi.spyOn(window.history, 'pushState');
     const backSpy = vi.spyOn(window.history, 'back');
     backSpy.mockImplementation(() => undefined);
     const startUrl = window.location.href;
-    const initialTokenCalls = vi.mocked(getAccessToken).mock.calls.length;
 
     render(<App />);
-    const openBtn = screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.openButton });
-    fireEvent.click(openBtn);
+    fireEvent.click(screen.getByRole('button', { name: button }));
 
     expect(pushStateSpy).toHaveBeenCalledTimes(1);
     expect(pushStateSpy.mock.calls[0][2]).toBe(startUrl);
     expect(screen.queryByRole('button', { name: 'Uitloggen' })).toBeNull();
 
-    const logTitle = screen.getByRole('heading', { name: JOURNAL_LOG_MESSAGES.title });
+    const logTitle = screen.getByRole('heading', { name: title });
     expect(document.activeElement).toBe(logTitle);
-    await waitFor(() => expect(getAccessToken).toHaveBeenCalledTimes(initialTokenCalls + 1));
+    await waitFor(() => {
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(endpoint, expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer mock-token' }),
+      }));
+    });
+    const signal = vi.mocked(fetch).mock.calls[0][1]?.signal;
 
-    // Clicking Terug uses history.back() and restores focus on TomTom Sync Log
     fireEvent.click(screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.backButton }));
     expect(backSpy).toHaveBeenCalledTimes(1);
     fireEvent(window, new PopStateEvent('popstate'));
 
-    await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: 'Raspberry Pi bediening' })).toBeNull();
-    });
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.openButton }),
-    );
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: button }));
+    expect(signal?.aborted).toBe(true);
 
-    // Reopen and close via browser popstate
-    fireEvent.click(screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.openButton }));
-    expect(screen.getByRole('heading', { name: JOURNAL_LOG_MESSAGES.title })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    expect(screen.getByRole('heading', { name: title })).toBeDefined();
 
     fireEvent(window, new PopStateEvent('popstate'));
-    await waitFor(() => {
-      expect(screen.queryByRole('heading', { name: 'Raspberry Pi bediening' })).toBeNull();
-    });
-    expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: JOURNAL_LOG_MESSAGES.openButton }),
-    );
+    expect(screen.queryByRole('heading', { name: title })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: button }));
   });
 
   it('opens Radio as an in-app history view and restores focus after browser back', async () => {

@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import JournalLogView from './JournalLogView';
-import { JOURNAL_LOG_MESSAGES } from './journalLogMessages';
+import SharedJournalLogView from './JournalLogView';
+import { JOURNAL_LOG_MESSAGES, JOURNAL_LOG_SOURCES } from './journalLogMessages';
 import { getAccessToken } from './auth';
 
 vi.mock('./auth', () => ({
@@ -10,6 +10,12 @@ vi.mock('./auth', () => ({
 }));
 
 const encoder = new TextEncoder();
+const source = 'journal-logs';
+const { title, outputAriaLabel } = JOURNAL_LOG_SOURCES[source];
+
+function JournalLogView({ onBack }: { onBack: () => void }) {
+  return <SharedJournalLogView source={source} onBack={onBack} />;
+}
 
 function createControlledStream() {
   let controller!: ReadableStreamDefaultController<Uint8Array>;
@@ -88,7 +94,7 @@ describe('JournalLogView', () => {
     render(<JournalLogView onBack={vi.fn()} />);
 
     expect(document.activeElement).toBe(
-      screen.getByRole('heading', { name: JOURNAL_LOG_MESSAGES.title }),
+      screen.getByRole('heading', { name: title }),
     );
     expect(screen.getByRole('status').textContent).toBe(JOURNAL_LOG_MESSAGES.statusConnecting);
 
@@ -129,7 +135,7 @@ describe('JournalLogView', () => {
       flushAnimationFrames();
     });
 
-    const output = screen.getByRole('region', { name: JOURNAL_LOG_MESSAGES.outputAriaLabel });
+    const output = screen.getByRole('region', { name: outputAriaLabel });
     expect(output.textContent).toContain('€ <script>alert(1)</script>');
     expect(output.querySelector('script')).toBeNull();
     expect(screen.queryByText(JOURNAL_LOG_MESSAGES.emptyStream)).toBeNull();
@@ -181,7 +187,7 @@ describe('JournalLogView', () => {
       expect(screen.getByRole('alert').textContent).toBe(JOURNAL_LOG_MESSAGES.statusExited(1));
     });
     expect(
-      screen.getByRole('region', { name: JOURNAL_LOG_MESSAGES.outputAriaLabel }).textContent,
+      screen.getByRole('region', { name: outputAriaLabel }).textContent,
     ).toContain('laatste regel voor exit');
   });
 
@@ -213,7 +219,7 @@ describe('JournalLogView', () => {
       expect(screen.getByRole('alert').textContent).toBe(JOURNAL_LOG_MESSAGES.errorStreamFailed);
     });
     expect(
-      screen.getByRole('region', { name: JOURNAL_LOG_MESSAGES.outputAriaLabel }).textContent,
+      screen.getByRole('region', { name: outputAriaLabel }).textContent,
     ).not.toContain('mag niet verschijnen');
   });
 
@@ -241,7 +247,7 @@ describe('JournalLogView', () => {
       expect(screen.getByRole('alert').textContent).toBe(JOURNAL_LOG_MESSAGES.errorProtocol);
     });
     expect(
-      screen.getByRole('region', { name: JOURNAL_LOG_MESSAGES.outputAriaLabel }).textContent,
+      screen.getByRole('region', { name: outputAriaLabel }).textContent,
     ).not.toContain('na-fout');
   });
 
@@ -380,7 +386,7 @@ describe('JournalLogView', () => {
       flushAnimationFrames();
     });
     expect(
-      screen.getByRole('region', { name: JOURNAL_LOG_MESSAGES.outputAriaLabel }).textContent,
+      screen.getByRole('region', { name: outputAriaLabel }).textContent,
     ).toContain('zichtbare regel');
 
     // Push a line that is still queued in RAF when user clicks Stoppen
@@ -395,7 +401,7 @@ describe('JournalLogView', () => {
     });
 
     expect(screen.getByRole('status').textContent).toBe(JOURNAL_LOG_MESSAGES.statusStopped);
-    const output = screen.getByRole('region', { name: JOURNAL_LOG_MESSAGES.outputAriaLabel });
+    const output = screen.getByRole('region', { name: outputAriaLabel });
     expect(output.textContent).toContain('zichtbare regel');
     expect(output.textContent).not.toContain('niet-verwerkte regel');
     expect(ctrl1.isCancelled()).toBe(true);
@@ -465,7 +471,7 @@ describe('JournalLogView', () => {
       flushAnimationFrames();
     });
 
-    const output = screen.getByRole('region', { name: JOURNAL_LOG_MESSAGES.outputAriaLabel });
+    const output = screen.getByRole('region', { name: outputAriaLabel });
     expect(output.children.length).toBe(2000);
     expect(output.children[0].textContent).toBe('regel-2');
     expect(output.children[1999].textContent).toBe('regel-2001');

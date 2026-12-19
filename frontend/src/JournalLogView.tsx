@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getAccessToken } from './auth';
-import { JOURNAL_LOG_MESSAGES } from './journalLogMessages';
+import { JOURNAL_LOG_MESSAGES, JOURNAL_LOG_SOURCES } from './journalLogMessages';
 import { SseParser, type SseEvent } from './sseParser';
 
-const JOURNAL_ENDPOINT = '/api/commands/journal/button-listener';
 const STREAM_START_DATA = 'Journalstream gestart';
 const STREAM_ERROR_DATA = 'Journalstream mislukt';
 const MAX_LINES = 2000;
@@ -34,9 +33,11 @@ function closeConnection(conn: Connection) {
 
 interface JournalLogViewProps {
   onBack: () => void;
+  source: keyof typeof JOURNAL_LOG_SOURCES;
 }
 
-export default function JournalLogView({ onBack }: JournalLogViewProps) {
+export default function JournalLogView({ onBack, source }: JournalLogViewProps) {
+  const { endpoint, title, outputAriaLabel } = JOURNAL_LOG_SOURCES[source];
   const [lines, setLines] = useState<LogEntry[]>([]);
   const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
   const [statusMessage, setStatusMessage] = useState<string>(JOURNAL_LOG_MESSAGES.statusConnecting);
@@ -174,7 +175,7 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
 
     let response: Response;
     try {
-      response = await fetch(JOURNAL_ENDPOINT, {
+      response = await fetch(endpoint, {
         method: 'GET',
         headers: {
           Accept: 'text/event-stream',
@@ -303,7 +304,7 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
       if (!isActive()) return;
       finish('error', JOURNAL_LOG_MESSAGES.errorDisconnected, true);
     }
-  }, [cancelScheduledFlush, cleanupStream, enqueueLine, flushPendingLines]);
+  }, [cancelScheduledFlush, cleanupStream, endpoint, enqueueLine, flushPendingLines]);
 
   useEffect(() => {
     titleRef.current?.focus();
@@ -397,7 +398,7 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
       <header className="log-header">
         <div className="log-header-main">
           <h1 ref={titleRef} tabIndex={-1} className="log-title">
-            {JOURNAL_LOG_MESSAGES.title}
+            {title}
           </h1>
           <p className={`log-status${isAlert ? ' log-status--alert' : ''}`} role={isAlert ? 'alert' : 'status'} aria-live={isAlert ? undefined : 'polite'}>
             {statusMessage}
@@ -443,7 +444,7 @@ export default function JournalLogView({ onBack }: JournalLogViewProps) {
         ref={outputRef}
         className="log-output"
         role="region"
-        aria-label={JOURNAL_LOG_MESSAGES.outputAriaLabel}
+        aria-label={outputAriaLabel}
         tabIndex={0}
         onScroll={handleScroll}
       >
