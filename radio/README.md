@@ -17,10 +17,12 @@ podman-compose up -d --build pi-radio
 
 De service `pi-radio` staat in de root-`compose.yaml`, bouwt image
 `localhost/pi-radio` en bindt aan `127.0.0.1:8082`. De container gebruikt
-geen `pi-app`-netwerk en is naast Keycloak niet afhankelijk van andere
-services. Zonder servicenaam start `podman-compose up -d --build` alle
-services, zoals beschreven in de
-[root-README](../README.md#applicaties-starten-met-podman-compose). Bekijk logs met:
+het gedeelde `pi-app`-netwerk. Voor Keycloak gebruikt de container
+`host-gateway`; hij is niet afhankelijk van andere Compose-services. Zonder
+servicenaam start `podman-compose up -d --build` alle services, zoals
+beschreven in de
+[root-README](../README.md#applicaties-starten-met-podman-compose). Bekijk logs
+met:
 
 ```sh
 podman logs -f pi-radio

@@ -64,9 +64,12 @@ services:
       - login.thomasmichels.nl:host-gateway
     ports:
       - "127.0.0.1:8082:8080"
+    networks:
+      - pi-app
 
   navidrome:
     image: docker.io/navidrome/navidrome:latest
+    container_name: navidrome
     restart: unless-stopped
     ports:
       - "127.0.0.1:4533:4533"
@@ -76,6 +79,8 @@ services:
     volumes:
       - navidrome-data:/data
       - "/home/thomas/muziek:/music:ro"
+    networks:
+      - pi-app
 
   pi-proxy:
     image: docker.io/library/nginx:1.28
@@ -95,7 +100,7 @@ volumes:
   pi-backend-data:
     name: pi-backend-data
   navidrome-data:
-    name: navidrome_navidrome-data
+    name: navidrome-data
 
 networks:
   pi-app:

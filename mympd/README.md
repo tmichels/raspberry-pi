@@ -22,9 +22,8 @@ MPD gebruikt de meegeleverde [mpd.conf](mpd.conf). Bewaar eerst een eventueel
 bestaand configuratiebestand en installeer daarna dit bestand:
 
 ```sh
-sudo cp -n /etc/mpd.conf /etc/mpd.conf.backup
+sudo cp --update=none /etc/mpd.conf /etc/mpd.conf.backup
 sudo install -m 0644 mympd/mpd.conf /etc/mpd.conf
-sudo install -d -o mpd -g audio -m 0755 /var/lib/mpd/playlists
 ```
 
 Geef MPD toegang tot de muziek en de geluidskaart:
