@@ -75,10 +75,11 @@ export default function App() {
       <section className="home-section" aria-labelledby="music-heading">
         <h2 id="music-heading">Muziek</h2>
         <div className="home-actions">
-          <a className="home-link" href="/stream">Stream</a>
-          <a className="home-link" href="/denon">Denon</a>
+          <a className="home-link" href="/stream"><span>Stream</span><img className="home-icon" src="/icons/stream.svg" alt="" aria-hidden="true" /></a>
+          <a className="home-link" href="/denon"><span>Denon</span><img className="home-icon" src="/icons/denon.svg" alt="" aria-hidden="true" /></a>
           <button ref={radioButtonRef} type="button" onClick={() => handleOpenView('radio')}>
-            {RADIO_MESSAGES.openButton}
+            <span>{RADIO_MESSAGES.openButton}</span>
+            <img className="home-icon" src="/icons/radio.svg" alt="" aria-hidden="true" />
           </button>
         </div>
       </section>
@@ -86,10 +87,12 @@ export default function App() {
         <h2 id="system-heading">Systeem</h2>
         <div className="home-actions">
           <button ref={logButtonRef} type="button" onClick={() => handleOpenView('journal-logs')}>
-            {JOURNAL_LOG_SOURCES['journal-logs'].openButton}
+            <span>{JOURNAL_LOG_SOURCES['journal-logs'].openButton}</span>
+            <img className="home-icon" src="/icons/tomtom-sync-log.svg" alt="" aria-hidden="true" />
           </button>
           <button ref={cdRipButtonRef} type="button" onClick={() => handleOpenView('cd-rip')}>
-            {JOURNAL_LOG_SOURCES['cd-rip'].openButton}
+            <span>{JOURNAL_LOG_SOURCES['cd-rip'].openButton}</span>
+            <img className="home-icon" src="/icons/cd-rip-log.svg" alt="" aria-hidden="true" />
           </button>
         </div>
       </section>

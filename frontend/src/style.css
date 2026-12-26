@@ -34,7 +34,8 @@ main,
 }
 
 .account-actions > button {
-  width: 100%;
+  width: min(100%, 320px);
+  justify-self: center;
 }
 
 .home-actions {
@@ -92,7 +93,8 @@ button {
   appearance: none;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  width: 100%;
   min-height: 44px;
   padding: 10px 18px;
   border: 1px solid GrayText;
@@ -101,8 +103,20 @@ button {
   color: ButtonText;
   font: inherit;
   line-height: 1.2;
-  text-align: center;
+  text-align: left;
   text-decoration: none;
+}
+
+.home-actions > :is(button, .home-link) {
+  display: grid;
+  grid-template-columns: minmax(0, 9rem) 24px;
+  justify-content: center;
+  gap: 8px;
+}
+
+.home-icon {
+  width: 24px;
+  height: 24px;
 }
 
 button:disabled {
