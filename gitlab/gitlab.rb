@@ -3,6 +3,7 @@ external_url 'https://thomasmichels.nl/gitlab'
 letsencrypt['enable'] = false
 gitlab_rails['nginx']['listen_port'] = 80
 gitlab_rails['nginx']['listen_https'] = false
+gitlab_rails['gitlab_shell_ssh_port'] = 2222
 
 puma['worker_processes'] = 0
 sidekiq['concurrency'] = 10

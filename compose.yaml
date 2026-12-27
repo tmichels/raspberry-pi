@@ -90,6 +90,7 @@ services:
     shm_size: 256m
     ports:
       - "127.0.0.1:8929:80"
+      - "127.0.0.1:2223:22"
     extra_hosts:
       - login.thomasmichels.nl:host-gateway
     environment:

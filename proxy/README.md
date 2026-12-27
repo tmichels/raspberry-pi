@@ -14,6 +14,7 @@ de proxy controleert.
 | `https://thomasmichels.nl/stream/` | Navidrome op `127.0.0.1:4533` |
 | `https://thomasmichels.nl/denon/` | myMPD op `127.0.0.1:6681` |
 | `https://thomasmichels.nl/gitlab/` | GitLab op `127.0.0.1:8929` |
+| `thomasmichels.nl:2222` (SSH) | GitLab-SSH op `127.0.0.1:2223` |
 
 Nginx stuurt HTTP-verzoeken met status 308 door naar HTTPS op hetzelfde domein.
 `/stream` wordt doorgestuurd naar `/stream/`. De backend wordt
@@ -22,7 +23,7 @@ HTTP/2 is voor beide HTTPS-domeinen ingeschakeld, zodat browsers een
 verbinding tussen deze domeinen kunnen hergebruiken.
 De route `/denon/` is beperkt tot localhost en `192.168.178.0/24`; zie de
 [MPD-handleiding](../mympd/README.md) voor de installatie.
-De route `/gitlab/` heeft dezelfde netwerkbeperking; zie de
+De route `/gitlab/` en GitLab-SSH op poort 2222 hebben dezelfde netwerkbeperking; zie de
 [GitLab-handleiding](../gitlab/README.md) voor de inrichting.
 
 ## Namen en certificaat

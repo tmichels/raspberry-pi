@@ -1,6 +1,7 @@
 # GitLab
 
-Gebruik Git via HTTPS.
+Git werkt via HTTPS en via SSH op poort `2222`. De proxy staat beide alleen
+toe vanaf localhost en `192.168.178.0/24`.
 De relatieve URL `/gitlab` heeft volgens GitLab de status beta.
 
 - [ ] Test `/gitlab/` en evt verhuizen naar `https://gitlab.thomasmichels.nl/` om het beta-subpad te vermijden.
@@ -40,8 +41,18 @@ starten.
 
 Update de compose:`podman-compose up -d gitlab`
 
-Al beheerder inloggen met tijdelijk wachtwoord uit logging en `podman exec gitlab grep 'Password:' /etc/gitlab/initial_root_password
-`
+Als beheerder inloggen met tijdelijk wachtwoord uit logging en `podman exec gitlab cat /etc/gitlab/initial_root_password`
+
+## Pushen via SSH
+
+```sh
+git remote set-url pi ssh://git@thomasmichels.nl:2222/thomas/raspberry-pi.git
+ssh -T -p 2222 git@thomasmichels.nl #test verbinding
+```
+
+De SSH-URL bevat geen `/gitlab`. De host keys van GitLab staan in
+`gitlab/config/` en blijven behouden na een herstart.
+
 ## Gegevens en onderhoud
 
 Configuratie, logs en gegevens staan op de Pi in `gitlab/config/`,
