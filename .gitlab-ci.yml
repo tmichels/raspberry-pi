@@ -3,6 +3,7 @@ include:
 
 stages:
   - test
+  - renovate
 
 .maven:test:
   stage: test
@@ -19,3 +20,26 @@ stages:
       --workdir /workspace
       docker.io/library/maven:3-eclipse-temurin-27
       mvn -B -ntp clean test
+
+renovate:
+  stage: renovate
+  tags:
+    - pi-shell
+  resource_group: renovate
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      changes:
+        - backend/**/*
+        - frontend/**/*
+        - radio/**/*
+        - .gitlab-ci.yml
+  script:
+    - 'test -n "$RENOVATE_TOKEN" || { echo "RENOVATE_TOKEN ontbreekt" >&2; exit 1; }'
+    - >
+      podman run --rm --pull=newer
+      --network=host
+      --env RENOVATE_TOKEN
+      --env RENOVATE_PLATFORM=gitlab
+      --env RENOVATE_ENDPOINT="$CI_API_V4_URL/"
+      docker.io/renovate/renovate:latest
+      "$CI_PROJECT_PATH"

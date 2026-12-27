@@ -56,4 +56,10 @@ De SSH-URL bevat geen `/gitlab`. De host keys van GitLab staan in
 ## Gegevens en onderhoud
 
 Configuratie, logs en gegevens staan op de Pi in `gitlab/config/`,
-`gitlab/logs/` en `gitlab/data/`. 
+`gitlab/logs/` en `gitlab/data/`.
+
+## Dependency-updates met Renovate
+
+Maak in GitLab een project access token met minimaal de rol Developer en de
+scope `api`. Voeg dit onder **Settings > CI/CD > Variables** toe als
+`RENOVATE_TOKEN`.
