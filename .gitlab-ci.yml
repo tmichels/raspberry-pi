@@ -33,6 +33,7 @@ renovate:
         - frontend/**/*
         - radio/**/*
         - .gitlab-ci.yml
+        - renovate.json
   script:
     - 'test -n "$RENOVATE_TOKEN" || { echo "RENOVATE_TOKEN ontbreekt" >&2; exit 1; }'
     - >
