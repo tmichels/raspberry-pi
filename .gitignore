@@ -6,3 +6,7 @@ node_modules/
 frontend/dist/
 frontend/.env.local
 frontend/package-lock.json
+gitlab/oidc-client-secret
+/gitlab/config/
+/gitlab/logs/
+/gitlab/data/

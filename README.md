@@ -15,6 +15,7 @@ Keycloak-authenticatie en een Nginx HTTPS-proxy.
 - [MPD en myMPD](mympd/README.md) — lokale muziek afspelen via de HiFiBerry.
 - [Navidrome](navidrome/README.md) — muziek streamen via de webspeler.
 - [Radio](radio/README.md) — radio streamen via Radio Browser en mpv.
+- [GitLab](gitlab/README.md) — GitLab met Keycloak en lokale netwerktoegang.
 
 ## Waar te beginnen
 
@@ -55,8 +56,9 @@ od -An -t u4 --endian=big /proc/device-tree/chosen/power/max_current
 
 ## Applicaties starten met Podman Compose
 
-Compose bouwt en start de frontend, backend, radio, Keycloak, Navidrome en proxy als rootless
-containers. Het maakt ook het gedeelde netwerk `pi-app` aan. Stel voor een
+Compose bouwt en start de frontend, backend, radio, Keycloak, Navidrome, GitLab
+en proxy als rootless containers. Richt eerst [GitLab](gitlab/README.md) in.
+Het maakt ook het gedeelde netwerk `pi-app` aan. Stel voor een
 eerste start op een lege Keycloak-datavolume de variabelen
 `KC_BOOTSTRAP_ADMIN_USERNAME` en `KC_BOOTSTRAP_ADMIN_PASSWORD` in.
 Voer vanuit de repositoryroot uit:
@@ -66,5 +68,6 @@ podman-compose up -d --build
 ```
 
 Bijwerken kan met hetzelfde commando. Stop de services met
-`podman-compose down`; persistente Keycloak-, backend- en Navidrome-gegevens blijven in de
-Compose-volumes staan.
+`podman-compose down`. De gegevens van Keycloak, de backend en Navidrome
+blijven in de Compose-volumes staan; die van [GitLab](gitlab/README.md#gegevens-en-onderhoud)
+blijven in de mappen onder `gitlab/` staan.
