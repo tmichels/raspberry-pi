@@ -1,0 +1,4 @@
+backend:test:
+  extends: .maven:test
+  variables:
+    MODULE: backend

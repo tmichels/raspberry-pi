@@ -1,18 +1,21 @@
+include:
+  - local: "*/.gitlab-ci.yml"
+
 stages:
   - test
 
-backend:test:
+.maven:test:
   stage: test
   tags:
     - pi-shell
   rules:
     - changes:
-        - backend/**/*
+        - $MODULE/**/*
         - .gitlab-ci.yml
   script:
     - >
       podman run --rm
-      --volume "$CI_PROJECT_DIR/backend:/workspace"
+      --volume "$CI_PROJECT_DIR/$MODULE:/workspace"
       --workdir /workspace
       docker.io/library/maven:3-eclipse-temurin-27
       mvn -B -ntp clean test

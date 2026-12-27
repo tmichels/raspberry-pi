@@ -1,0 +1,4 @@
+radio:test:
+  extends: .maven:test
+  variables:
+    MODULE: radio
