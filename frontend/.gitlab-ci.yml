@@ -1,0 +1,17 @@
+frontend:test:
+  stage: test
+  tags:
+    - pi-shell
+  rules:
+    - changes:
+        - frontend/**/*
+        - .gitlab-ci.yml
+  script:
+    - >
+      podman run --rm
+      --userns=keep-id
+      --env HOME=/tmp
+      --volume "$CI_PROJECT_DIR/frontend:/workspace"
+      --workdir /workspace
+      docker.io/library/node:26-alpine
+      sh -c 'npm install && npm test && npm run build'
