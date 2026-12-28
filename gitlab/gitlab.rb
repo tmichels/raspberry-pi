@@ -12,6 +12,7 @@ prometheus_monitoring['enable'] = false
 gitlab_rails['omniauth_enabled'] = true
 gitlab_rails['omniauth_allow_single_sign_on'] = ['openid_connect']
 gitlab_rails['omniauth_block_auto_created_users'] = false
+gitlab_rails['omniauth_auto_sign_in_with_provider'] = 'openid_connect'
 oidc_client_secret = File.read('/opt/pi-gitlab/oidc-client-secret').strip
 raise 'The Keycloak client secret is empty' if oidc_client_secret.empty?
 
