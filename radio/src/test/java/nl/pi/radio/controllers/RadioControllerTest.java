@@ -65,6 +65,21 @@ class RadioControllerTest {
     }
 
     @Test
+    void stationsReturnsOnlyNamesAndStreamUrlsFromYaml() throws Exception {
+        mvc.perform(get("/radio/api/radio/stations").contextPath("/radio").with(jwt()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json("""
+                        [
+                          {"name": "NPO Radio 1", "url": "https://icecast.omroep.nl/radio1-bb-mp3"},
+                          {"name": "NPO Radio 2", "url": "https://icecast.omroep.nl/radio2-bb-mp3"}
+                        ]
+                        """, org.springframework.test.json.JsonCompareMode.STRICT));
+
+        verifyNoInteractions(radioService, mpvPlayer);
+    }
+
+    @Test
     void playReturnsTheCompleteStationContractAndAnExplicitNullTitle() throws Exception {
         Station station = stationFixture();
         when(radioService.play()).thenReturn(new RadioStatus(RadioState.PLAYING, station, null, null));
@@ -155,6 +170,9 @@ class RadioControllerTest {
         mvc.perform(post("/api/radio/play")).andExpect(status().isUnauthorized());
         mvc.perform(post("/api/radio/stop").header("Authorization", "Bearer not-a-valid-jwt"))
                 .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/radio/stations")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/radio/stations").header("Authorization", "Bearer not-a-valid-jwt"))
+                .andExpect(status().isUnauthorized());
 
         verifyNoInteractions(radioService, mpvPlayer);
         assertThat(output.getOut()).contains("Incoming request: POST /api/radio/play")
@@ -178,7 +196,19 @@ class RadioControllerTest {
         assertThat(paths.at("/~1api~1radio~1status/get/responses").has("200")).isTrue();
         assertThat(paths.at("/~1api~1radio~1status/get/responses").has("401")).isTrue();
         assertThat(paths.at("/~1api~1radio~1status/get/responses").has("500")).isTrue();
+        JsonNode stations = paths.at("/~1api~1radio~1stations/get");
+        assertThat(stations.path("responses").has("200")).isTrue();
+        assertThat(stations.path("responses").has("401")).isTrue();
+        JsonNode stationsSchema = stations.at("/responses/200/content/application~1json/schema");
+        assertThat(stationsSchema.path("type").asString()).isEqualTo("array");
+        assertThat(stationsSchema.at("/items/$ref").asString())
+                .isEqualTo("#/components/schemas/RadioStation");
+        assertThat(contract.at("/security/0/bearerAuth").isArray()).isTrue();
         JsonNode schemas = contract.path("components").path("schemas");
+        JsonNode radioStation = schemas.path("RadioStation").path("properties");
+        assertThat(radioStation.size()).isEqualTo(2);
+        assertThat(radioStation.path("name").path("type").asString()).isEqualTo("string");
+        assertThat(radioStation.path("url").path("type").asString()).isEqualTo("string");
         JsonNode radioStatus = schemas.path("RadioStatus").path("properties");
         assertThat(radioStatus.has("state")).isTrue();
         assertThat(radioStatus.has("station")).isTrue();

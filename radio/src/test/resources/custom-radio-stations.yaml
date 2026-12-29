@@ -1,0 +1,4 @@
+radio:
+  stations:
+    - name: Custom Radio
+      url: https://example.test/live.mp3

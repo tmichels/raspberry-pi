@@ -79,6 +79,32 @@ omgevingsvariabelen worden overschreven:
 | `RADIO_MPV_START_TIMEOUT` | `5s` |
 | `RADIO_MPV_IPC_TIMEOUT` | `2s` |
 
+## Geconfigureerde radiostations
+
+`GET /api/radio/stations` geeft een JSON-lijst met per station precies `name`
+en `url`. Met het contextpad is de URL `/radio/api/radio/stations`.
+Ook dit endpoint vereist een geldig bearer-token. Voorbeeldresponse:
+
+```json
+[
+  {"name": "NPO Radio 1", "url": "https://icecast.omroep.nl/radio1-bb-mp3"},
+  {"name": "NPO Radio 2", "url": "https://icecast.omroep.nl/radio2-bb-mp3"}
+]
+```
+
+De lijst staat in `src/main/resources/radio-stations.yaml`, expliciet
+geïmporteerd via `spring.config.import` in `application.properties`.
+Het YAML-formaat is:
+
+```yaml
+radio:
+  stations:
+    - name: NPO Radio 1
+      url: https://icecast.omroep.nl/radio1-bb-mp3
+    - name: NPO Radio 2
+      url: https://icecast.omroep.nl/radio2-bb-mp3
+```
+
 ## Audio
 
 De container koppelt `/dev/snd` en gebruikt `group_add: ["keep-groups"]`.

@@ -1,10 +1,13 @@
 package nl.pi.radio.controllers;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import nl.pi.radio.config.RadioStationsProperties;
+import nl.pi.radio.models.RadioStation;
 import nl.pi.radio.models.RadioStatus;
 import nl.pi.radio.services.RadioService;
 import org.springframework.http.MediaType;
@@ -15,6 +18,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/radio")
 @ApiResponse(responseCode = "401", description = "Access token ontbreekt of is ongeldig.",
@@ -22,9 +27,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class RadioController {
 
     private final RadioService radioService;
+    private final RadioStationsProperties radioStationsProperties;
 
-    public RadioController(RadioService radioService) {
+    public RadioController(RadioService radioService, RadioStationsProperties radioStationsProperties) {
         this.radioService = radioService;
+        this.radioStationsProperties = radioStationsProperties;
+    }
+
+    @GetMapping("/stations")
+    @Operation(summary = "Bekijk de geconfigureerde radiostations",
+            description = "Geeft per station de naam en de directe livestream-URL uit de configuratie terug.")
+    @ApiResponse(responseCode = "200", description = "De geconfigureerde stations.",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    array = @ArraySchema(schema = @Schema(implementation = RadioStation.class))))
+    public List<RadioStation> stations() {
+        return radioStationsProperties.stations();
     }
 
     @PostMapping("/play")

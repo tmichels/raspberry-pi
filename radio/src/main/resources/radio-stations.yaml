@@ -1,0 +1,6 @@
+radio:
+  stations:
+    - name: NPO Radio 1
+      url: https://icecast.omroep.nl/radio1-bb-mp3
+    - name: NPO Radio 2
+      url: https://icecast.omroep.nl/radio2-bb-mp3
