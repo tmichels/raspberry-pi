@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = "spring.config.additional-location=classpath:/custom-radio-stations.yaml")
 @AutoConfigureMockMvc
 @ExtendWith(OutputCaptureExtension.class)
 class RadioControllerTest {
@@ -74,8 +74,7 @@ class RadioControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json("""
                         [
-                          {"name": "NPO Radio 1", "url": "https://icecast.omroep.nl/radio1-bb-mp3"},
-                          {"name": "NPO Radio 2", "url": "https://icecast.omroep.nl/radio2-bb-mp3"}
+                          {"name": "Custom Radio", "url": "https://example.test/live.mp3"}
                         ]
                         """, org.springframework.test.json.JsonCompareMode.STRICT));
 

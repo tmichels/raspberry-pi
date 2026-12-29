@@ -4,3 +4,35 @@ radio:
       url: https://icecast.omroep.nl/radio1-bb-mp3
     - name: NPO Radio 2
       url: https://icecast.omroep.nl/radio2-bb-mp3
+    - name: NPO 3FM
+      url: https://icecast.omroep.nl/3fm-bb-mp3
+    - name: Koekstad Radio
+      url: https://server-67.stream-server.nl:8788/stream
+    - name: Salland 1
+      url: https://radio.salland1.nl/salland1
+    - name: RTV Oost
+      url: https://d34cg2bnc08ruf.cloudfront.net/icecast/rtvoost/radio-oost-mp3
+    - name: SLAM!
+      url: https://playerservices.streamtheworld.com/api/livestream-redirect/SLAM_MP3.mp3
+    - name: Sublime
+      url: https://playerservices.streamtheworld.com/api/livestream-redirect/SUBLIME.mp3
+    - name: Radio Veronica
+      url: https://playerservices.streamtheworld.com/api/livestream-redirect/VERONICA.mp3
+    - name: Radio 10
+      url: https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO10.mp3
+    - name: Qmusic
+      url: https://icecast-qmusicnl-cdp.triple-it.nl/Qmusic_nl_live.mp3
+    - name: Sky Radio
+      url: https://playerservices.streamtheworld.com/api/livestream-redirect/SKYRADIO.mp3
+    - name: Radio 538
+      url: https://playerservices.streamtheworld.com/api/livestream-redirect/RADIO538.mp3
+    - name: Joe
+      url: https://icecast-qmusicnl-cdp.triple-it.nl/Joe_nl_1_192.mp3
+    - name: KINK
+      url: https://playerservices.streamtheworld.com/api/livestream-redirect/KINK.mp3
+    - name: Arrow Classic Rock
+      url: https://stream.gal.io/arrow
+    - name: RadioNL
+      url: https://stream.radionl.fm/radionl
+    - name: Tukker FM
+      url: https://stream.tukker.fm/tukkerfm
