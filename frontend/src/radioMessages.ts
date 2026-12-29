@@ -6,6 +6,9 @@ export const RADIO_MESSAGES = {
   newStationButton: 'Ander station',
   stopButton: 'Stop',
   statusButton: 'Status',
+  stationsTitle: 'Radiostations',
+  stationsLoading: 'Radiostations ophalen…',
+  stationsEmpty: 'Geen radiostations geconfigureerd.',
 
   statusLoading: 'Status ophalen…',
   statusSearching: 'Station zoeken…',

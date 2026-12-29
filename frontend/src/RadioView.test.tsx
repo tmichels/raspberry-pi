@@ -32,9 +32,20 @@ const station = {
   urlResolved: 'http://stream.radio.example/live.mp3',
 };
 
+const presets = [
+  { name: 'NPO Radio 1', url: 'https://icecast.omroep.nl/radio1-bb-mp3' },
+  { name: 'NPO Radio 2', url: 'https://icecast.omroep.nl/radio2-bb-mp3' },
+];
+const radioFetch = vi.fn<typeof fetch>();
+const stationsFetch = vi.fn<typeof fetch>();
+
 beforeEach(() => {
   vi.mocked(getAccessToken).mockResolvedValue('radio-token');
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(radioResponse()));
+  radioFetch.mockReset().mockImplementation(async () => radioResponse());
+  stationsFetch.mockReset().mockImplementation(async () => new Response(JSON.stringify(presets)));
+  vi.stubGlobal('fetch', vi.fn<typeof fetch>((input, init) =>
+    input === '/radio/api/radio/stations' ? stationsFetch(input, init) : radioFetch(input, init),
+  ));
 });
 
 afterEach(() => {
@@ -45,16 +56,25 @@ afterEach(() => {
 });
 
 describe('RadioView', () => {
-  it('fetches status exactly once in StrictMode and sends the authenticated request', async () => {
-    const fetchMock = vi.mocked(fetch);
+  it('fetches status and stations exactly once in StrictMode with authentication', async () => {
     render(
       <StrictMode>
         <RadioView onBack={vi.fn()} />
       </StrictMode>,
     );
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(fetchMock).toHaveBeenCalledWith('/radio/api/radio/status', {
+    await screen.findByRole('button', { name: 'NPO Radio 1' });
+    expect(radioFetch).toHaveBeenCalledTimes(1);
+    expect(stationsFetch).toHaveBeenCalledTimes(1);
+    expect(radioFetch).toHaveBeenCalledWith('/radio/api/radio/status', {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        Authorization: 'Bearer radio-token',
+      },
+      signal: expect.any(AbortSignal),
+    });
+    expect(stationsFetch).toHaveBeenCalledWith('/radio/api/radio/stations', {
       method: 'GET',
       headers: {
         Accept: 'application/json',
@@ -66,7 +86,7 @@ describe('RadioView', () => {
   });
 
   it('renders station values as text, normalizes lists, and only links safe URLs', async () => {
-    vi.mocked(fetch)
+    radioFetch
       .mockResolvedValueOnce(radioResponse())
       .mockResolvedValueOnce(radioResponse('PLAYING', {
         ...station,
@@ -75,7 +95,7 @@ describe('RadioView', () => {
       }, '<script>alert(1)</script>'));
 
     render(<RadioView onBack={vi.fn()} />);
-    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(radioFetch).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('button', { name: RADIO_MESSAGES.statusButton }));
 
     expect(await screen.findByText('Radio <script>alert(1)</script>')).toBeDefined();
@@ -92,7 +112,7 @@ describe('RadioView', () => {
 
   it('sends Play without a body, disables actions while pending, and clears stale station data on failure', async () => {
     let finishPlay!: (response: Response) => void;
-    vi.mocked(fetch)
+    radioFetch
       .mockResolvedValueOnce(radioResponse('PLAYING', station, 'Previous title'))
       .mockImplementationOnce(() => new Promise((resolve) => {
         finishPlay = resolve;
@@ -106,9 +126,9 @@ describe('RadioView', () => {
     expect(screen.getByRole('button', { name: RADIO_MESSAGES.playButton }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('button', { name: RADIO_MESSAGES.stopButton }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('button', { name: RADIO_MESSAGES.statusButton }).hasAttribute('disabled')).toBe(true);
-    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2));
-    expect(vi.mocked(fetch).mock.calls[1][0]).toBe('/radio/api/radio/play');
-    const playRequest = vi.mocked(fetch).mock.calls[1][1];
+    await waitFor(() => expect(radioFetch).toHaveBeenCalledTimes(2));
+    expect(radioFetch.mock.calls[1][0]).toBe('/radio/api/radio/play');
+    const playRequest = radioFetch.mock.calls[1][1];
     expect(playRequest?.method).toBe('POST');
     expect(Object.hasOwn(playRequest ?? {}, 'body')).toBe(false);
 
@@ -123,7 +143,7 @@ describe('RadioView', () => {
   });
 
   it('stops without a follow-up status request', async () => {
-    vi.mocked(fetch)
+    radioFetch
       .mockResolvedValueOnce(radioResponse('PLAYING', station, 'Live'))
       .mockResolvedValueOnce(new Response(null, { status: 204 }));
 
@@ -138,26 +158,131 @@ describe('RadioView', () => {
 
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe(RADIO_MESSAGES.statusStopped));
     expect(screen.queryByRole('article')).toBeNull();
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+    expect(radioFetch).toHaveBeenCalledTimes(2);
   });
 
   it('aborts an in-flight request when leaving the screen', async () => {
     let finishPlay!: (response: Response) => void;
-    vi.mocked(fetch)
+    radioFetch
       .mockResolvedValueOnce(radioResponse())
       .mockImplementationOnce(() => new Promise((resolve) => {
         finishPlay = resolve;
       }));
 
     const { unmount } = render(<RadioView onBack={vi.fn()} />);
-    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(radioFetch).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole('button', { name: RADIO_MESSAGES.playButton }));
-    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2));
-    const signal = vi.mocked(fetch).mock.calls[1][1]?.signal;
+    await waitFor(() => expect(radioFetch).toHaveBeenCalledTimes(2));
+    const signal = radioFetch.mock.calls[1][1]?.signal;
 
     unmount();
     expect(signal?.aborted).toBe(true);
     finishPlay(radioResponse('PLAYING', station, 'Late response'));
     await Promise.resolve();
+  });
+
+  it.each(presets)('plays the URL belonging to $name and accepts a status without station details', async (preset) => {
+    let finishPlay!: (response: Response) => void;
+    radioFetch
+      .mockResolvedValueOnce(radioResponse('PLAYING', station, 'Previous title'))
+      .mockImplementationOnce(() => new Promise((resolve) => {
+        finishPlay = resolve;
+      }));
+
+    render(<RadioView onBack={vi.fn()} />);
+    const button = await screen.findByRole('button', { name: preset.name });
+    await screen.findByText('Previous title');
+    fireEvent.click(button);
+    fireEvent.click(button);
+
+    expect(screen.queryByText('Previous title')).toBeNull();
+    for (const item of presets) {
+      expect(screen.getByRole('button', { name: item.name }).hasAttribute('disabled')).toBe(true);
+    }
+    expect(screen.getByRole('button', { name: RADIO_MESSAGES.playButton }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('status').textContent).toContain(RADIO_MESSAGES.statusStationLoading);
+    await waitFor(() => expect(radioFetch).toHaveBeenCalledTimes(2));
+    expect(radioFetch).toHaveBeenLastCalledWith('/radio/api/radio/play-url', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        Authorization: 'Bearer radio-token',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ url: preset.url }),
+      signal: expect.any(AbortSignal),
+    });
+
+    finishPlay(radioResponse('PLAYING'));
+
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe(RADIO_MESSAGES.statusPlaying));
+    expect(screen.getByRole('button', { name: preset.name }).hasAttribute('disabled')).toBe(false);
+    expect(screen.getByRole('button', { name: RADIO_MESSAGES.stopButton }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('shows a direct playback failure and re-enables station buttons', async () => {
+    radioFetch
+      .mockResolvedValueOnce(radioResponse())
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'De stream kon niet worden afgespeeld.' }), {
+        status: 500,
+        headers: { 'Content-Type': 'application/problem+json' },
+      }));
+
+    render(<RadioView onBack={vi.fn()} />);
+    const button = await screen.findByRole('button', { name: 'NPO Radio 1' });
+    fireEvent.click(button);
+
+    expect((await screen.findByRole('alert')).textContent).toBe('De stream kon niet worden afgespeeld.');
+    expect(button.hasAttribute('disabled')).toBe(false);
+    expect(screen.getByRole('status').textContent).toBe(RADIO_MESSAGES.statusUnknown);
+  });
+
+  it('shows an empty station list without hiding the existing controls', async () => {
+    stationsFetch.mockResolvedValueOnce(new Response('[]'));
+
+    render(<RadioView onBack={vi.fn()} />);
+
+    expect(await screen.findByText(RADIO_MESSAGES.stationsEmpty)).toBeDefined();
+    expect(screen.getByRole('button', { name: RADIO_MESSAGES.playButton })).toBeDefined();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    { response: () => new Response(null, { status: 401 }), message: RADIO_MESSAGES.errorSessionExpired },
+    { response: () => new Response(null, { status: 500 }), message: RADIO_MESSAGES.errorHttpStatus(500) },
+    { response: () => new Response('[{"name":"Broken"}]'), message: RADIO_MESSAGES.errorUnexpectedResponse },
+    { response: () => new Response('not json'), message: RADIO_MESSAGES.errorUnexpectedResponse },
+  ])('reports a station list error without blocking radio controls: $message', async ({ response, message }) => {
+    stationsFetch.mockResolvedValueOnce(response());
+
+    render(<RadioView onBack={vi.fn()} />);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+    await waitFor(() => expect(screen.getByRole('button', { name: RADIO_MESSAGES.playButton }).hasAttribute('disabled')).toBe(false));
+    expect(screen.queryByRole('button', { name: 'NPO Radio 1' })).toBeNull();
+  });
+
+  it('aborts station loading when leaving the screen', async () => {
+    stationsFetch.mockImplementationOnce((_input, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    }));
+
+    const { unmount } = render(<RadioView onBack={vi.fn()} />);
+    await waitFor(() => expect(stationsFetch).toHaveBeenCalledTimes(1));
+    const signal = stationsFetch.mock.calls[0][1]?.signal;
+
+    unmount();
+
+    expect(signal?.aborted).toBe(true);
+    await Promise.resolve();
+  });
+
+  it('reports a network failure while loading stations', async () => {
+    stationsFetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+    render(<RadioView onBack={vi.fn()} />);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(RADIO_MESSAGES.errorNetwork);
+    expect(screen.queryByText(RADIO_MESSAGES.stationsLoading)).toBeNull();
   });
 });

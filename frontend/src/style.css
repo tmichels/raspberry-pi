@@ -272,6 +272,21 @@ button:focus-visible,
   min-width: 0;
 }
 
+.radio-presets {
+  margin: 16px 12px;
+}
+
+.radio-presets h2 {
+  margin: 0 0 12px;
+  font-size: 1.125rem;
+}
+
+.radio-presets button {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .radio-station > :not(.radio-favicon) {
   grid-column: 1;
 }

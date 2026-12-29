@@ -5,7 +5,15 @@ import { RADIO_MESSAGES } from './radioMessages';
 const RADIO_ENDPOINT = '/radio/api/radio';
 
 type RadioState = 'STOPPED' | 'LOADING' | 'PLAYING';
-type RadioAction = 'play' | 'stop' | 'status';
+type RadioAction = 'play' | 'play-url' | 'stop' | 'status';
+type RadioRequest =
+  | { action: 'play' | 'stop' | 'status' }
+  | { action: 'play-url'; url: string };
+
+interface ConfiguredStation {
+  name: string;
+  url: string;
+}
 
 interface RadioStation {
   name: string | null;
@@ -35,6 +43,15 @@ interface RadioViewProps {
 
 function isStringOrNull(value: unknown): value is string | null {
   return value === null || typeof value === 'string';
+}
+
+function isConfiguredStations(value: unknown): value is ConfiguredStation[] {
+  return Array.isArray(value) && value.every((station: unknown) =>
+    typeof station === 'object' &&
+    station !== null &&
+    'name' in station && typeof station.name === 'string' &&
+    'url' in station && typeof station.url === 'string',
+  );
 }
 
 function isRadioStatus(value: unknown): value is RadioStatus {
@@ -92,19 +109,23 @@ export default function RadioView({ onBack }: RadioViewProps) {
   const [radioStatus, setRadioStatus] = useState<RadioStatus | null>(null);
   const [busy, setBusy] = useState<RadioAction | null>('status');
   const [errorMessage, setErrorMessage] = useState('');
+  const [stations, setStations] = useState<ConfiguredStation[] | null>(null);
+  const [stationsError, setStationsError] = useState('');
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [failedFavicon, setFailedFavicon] = useState<string | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const requestRef = useRef<ActiveRequest | null>(null);
 
-  const runRequest = useCallback(async (action: RadioAction) => {
+  const runRequest = useCallback(async (command: RadioRequest) => {
     if (requestRef.current) return;
 
+    const { action } = command;
+    const isPlayback = action === 'play' || action === 'play-url';
     const request: ActiveRequest = { controller: new AbortController() };
     requestRef.current = request;
     setBusy(action);
     setErrorMessage('');
-    if (action === 'play') {
+    if (isPlayback) {
       setRadioStatus(null);
       setElapsedSeconds(0);
       setFailedFavicon(null);
@@ -113,7 +134,7 @@ export default function RadioView({ onBack }: RadioViewProps) {
     const isCurrent = () => requestRef.current === request && !request.controller.signal.aborted;
     const fail = (message: string) => {
       if (!isCurrent()) return;
-      if (action === 'play') setRadioStatus(null);
+      if (isPlayback) setRadioStatus(null);
       setErrorMessage(message);
     };
 
@@ -136,7 +157,9 @@ export default function RadioView({ onBack }: RadioViewProps) {
           headers: {
             Accept: 'application/json',
             Authorization: `Bearer ${token}`,
+            ...(command.action === 'play-url' ? { 'Content-Type': 'application/json' } : {}),
           },
+          ...(command.action === 'play-url' ? { body: JSON.stringify({ url: command.url }) } : {}),
           signal: request.controller.signal,
         });
       } catch {
@@ -210,11 +233,69 @@ export default function RadioView({ onBack }: RadioViewProps) {
   useEffect(() => {
     titleRef.current?.focus();
     let cancelled = false;
+    const stationsController = new AbortController();
+    const loadStations = async () => {
+      const fail = (message: string) => {
+        if (!cancelled) setStationsError(message);
+      };
+      let token: string;
+      try {
+        token = await getAccessToken();
+      } catch (error) {
+        fail(error instanceof Error && error.message
+          ? error.message
+          : RADIO_MESSAGES.errorSessionExpired);
+        return;
+      }
+      if (cancelled) return;
+
+      let response: Response;
+      try {
+        response = await fetch(`${RADIO_ENDPOINT}/stations`, {
+          method: 'GET',
+          headers: {
+            Accept: 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          signal: stationsController.signal,
+        });
+      } catch {
+        fail(RADIO_MESSAGES.errorNetwork);
+        return;
+      }
+      if (cancelled) return;
+      if (response.status === 401) {
+        fail(RADIO_MESSAGES.errorSessionExpired);
+        return;
+      }
+      if (!response.ok) {
+        fail(RADIO_MESSAGES.errorHttpStatus(response.status));
+        return;
+      }
+      if (response.status !== 200) {
+        fail(RADIO_MESSAGES.errorUnexpectedResponse);
+        return;
+      }
+      try {
+        const result: unknown = await response.json();
+        if (!isConfiguredStations(result)) {
+          fail(RADIO_MESSAGES.errorUnexpectedResponse);
+          return;
+        }
+        if (!cancelled) setStations(result);
+      } catch {
+        fail(RADIO_MESSAGES.errorUnexpectedResponse);
+      }
+    };
     queueMicrotask(() => {
-      if (!cancelled) void runRequest('status');
+      if (!cancelled) {
+        void runRequest({ action: 'status' });
+        void loadStations();
+      }
     });
     return () => {
       cancelled = true;
+      stationsController.abort();
       const request = requestRef.current;
       requestRef.current = null;
       request?.controller.abort();
@@ -222,7 +303,7 @@ export default function RadioView({ onBack }: RadioViewProps) {
   }, [runRequest]);
 
   useEffect(() => {
-    if (busy !== 'play') return;
+    if (busy !== 'play' && busy !== 'play-url') return;
     const timer = window.setInterval(() => {
       setElapsedSeconds((seconds) => seconds + 1);
     }, 1000);
@@ -231,17 +312,19 @@ export default function RadioView({ onBack }: RadioViewProps) {
 
   const stateMessage = busy === 'play'
     ? RADIO_MESSAGES.statusSearching
-    : busy === 'stop'
-      ? RADIO_MESSAGES.statusStopping
-      : busy === 'status'
-        ? RADIO_MESSAGES.statusLoading
-        : radioStatus?.state === 'STOPPED'
-          ? RADIO_MESSAGES.statusStopped
-          : radioStatus?.state === 'LOADING'
-            ? RADIO_MESSAGES.statusStationLoading
-            : radioStatus?.state === 'PLAYING'
-              ? RADIO_MESSAGES.statusPlaying
-              : RADIO_MESSAGES.statusUnknown;
+    : busy === 'play-url'
+      ? RADIO_MESSAGES.statusStationLoading
+      : busy === 'stop'
+        ? RADIO_MESSAGES.statusStopping
+        : busy === 'status'
+          ? RADIO_MESSAGES.statusLoading
+          : radioStatus?.state === 'STOPPED'
+            ? RADIO_MESSAGES.statusStopped
+            : radioStatus?.state === 'LOADING'
+              ? RADIO_MESSAGES.statusStationLoading
+              : radioStatus?.state === 'PLAYING'
+                ? RADIO_MESSAGES.statusPlaying
+                : RADIO_MESSAGES.statusUnknown;
 
   const isBusy = busy !== null;
   const canStop = radioStatus?.state !== 'STOPPED';
@@ -268,19 +351,19 @@ export default function RadioView({ onBack }: RadioViewProps) {
           </h1>
           <p className="log-status" role="status" aria-live="polite">
             {stateMessage}
-            {busy === 'play' && <span aria-hidden="true"> ({elapsedSeconds} s)</span>}
+            {(busy === 'play' || busy === 'play-url') && <span aria-hidden="true"> ({elapsedSeconds} s)</span>}
           </p>
         </div>
         <div className="log-actions">
-          <button type="button" disabled={isBusy} onClick={() => void runRequest('play')}>
+          <button type="button" disabled={isBusy} onClick={() => void runRequest({ action: 'play' })}>
             {radioStatus?.state === 'LOADING' || radioStatus?.state === 'PLAYING'
               ? RADIO_MESSAGES.newStationButton
               : RADIO_MESSAGES.playButton}
           </button>
-          <button type="button" disabled={isBusy || !canStop} onClick={() => void runRequest('stop')}>
+          <button type="button" disabled={isBusy || !canStop} onClick={() => void runRequest({ action: 'stop' })}>
             {RADIO_MESSAGES.stopButton}
           </button>
-          <button type="button" disabled={isBusy} onClick={() => void runRequest('status')}>
+          <button type="button" disabled={isBusy} onClick={() => void runRequest({ action: 'status' })}>
             {RADIO_MESSAGES.statusButton}
           </button>
           <button type="button" onClick={onBack}>{RADIO_MESSAGES.backButton}</button>
@@ -288,6 +371,30 @@ export default function RadioView({ onBack }: RadioViewProps) {
       </header>
 
       {errorMessage && <p className="radio-error" role="alert">{errorMessage}</p>}
+
+      <section className="radio-presets" aria-labelledby="radio-presets-title">
+        <h2 id="radio-presets-title">{RADIO_MESSAGES.stationsTitle}</h2>
+        {stationsError
+          ? <p className="radio-error" role="alert">{stationsError}</p>
+          : stations === null
+            ? <p>{RADIO_MESSAGES.stationsLoading}</p>
+            : stations.length === 0
+              ? <p>{RADIO_MESSAGES.stationsEmpty}</p>
+              : (
+                <div className="log-actions">
+                  {stations.map((preset, index) => (
+                    <button
+                      key={`${preset.url}-${index}`}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => void runRequest({ action: 'play-url', url: preset.url })}
+                    >
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+      </section>
 
       {showStation && station && (
         <article

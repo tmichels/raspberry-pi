@@ -108,8 +108,10 @@ describe('Raspberry Pi bediening', () => {
   });
 
   it('opens Radio as an in-app history view and restores focus after browser back', async () => {
-    vi.mocked(fetch).mockResolvedValue(
-      new Response(JSON.stringify({ state: 'STOPPED', station: null, title: null }), {
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      new Response(JSON.stringify(input === '/radio/api/radio/stations'
+        ? []
+        : { state: 'STOPPED', station: null, title: null }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       }),
@@ -127,7 +129,7 @@ describe('Raspberry Pi bediening', () => {
     expect(pushStateSpy.mock.calls[0][2]).toBe(startUrl);
     const title = screen.getByRole('heading', { name: RADIO_MESSAGES.title });
     expect(document.activeElement).toBe(title);
-    await waitFor(() => expect(getAccessToken).toHaveBeenCalledTimes(initialTokenCalls + 1));
+    await waitFor(() => expect(getAccessToken).toHaveBeenCalledTimes(initialTokenCalls + 2));
 
     fireEvent(window, new PopStateEvent('popstate'));
     await waitFor(() => {
@@ -137,7 +139,7 @@ describe('Raspberry Pi bediening', () => {
     expect(screen.queryByRole('heading', { name: RADIO_MESSAGES.title })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: RADIO_MESSAGES.openButton }));
-    await waitFor(() => expect(getAccessToken).toHaveBeenCalledTimes(initialTokenCalls + 2));
+    await waitFor(() => expect(getAccessToken).toHaveBeenCalledTimes(initialTokenCalls + 4));
     fireEvent.click(screen.getByRole('button', { name: RADIO_MESSAGES.backButton }));
     expect(backSpy).toHaveBeenCalledTimes(1);
     fireEvent(window, new PopStateEvent('popstate'));
