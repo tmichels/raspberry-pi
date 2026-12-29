@@ -31,6 +31,7 @@ interface RadioStatus {
   state: RadioState;
   station: RadioStation | null;
   title: string | null;
+  streamUrl?: string | null;
 }
 
 interface ActiveRequest {
@@ -65,6 +66,7 @@ function isRadioStatus(value: unknown): value is RadioStatus {
     return false;
   }
   if (!isStringOrNull(candidate.title)) return false;
+  if (candidate.streamUrl !== undefined && !isStringOrNull(candidate.streamUrl)) return false;
   if (candidate.station === null) return true;
   if (typeof candidate.station !== 'object') return false;
 
@@ -331,8 +333,9 @@ export default function RadioView({ onBack }: RadioViewProps) {
   const station = radioStatus?.station;
   const favicon = getAllowedUrl(station?.favicon ?? null, ['https:']);
   const homepage = getAllowedUrl(station?.homepage ?? null, ['http:', 'https:']);
-  const streamUrl = nonEmpty(station?.urlResolved ?? null);
-  const name = nonEmpty(station?.name ?? null);
+  const streamUrl = nonEmpty(radioStatus?.streamUrl ?? station?.urlResolved ?? null);
+  const configuredStation = stations?.find((preset) => preset.url === streamUrl);
+  const name = nonEmpty(station?.name ?? configuredStation?.name ?? null);
   const country = nonEmpty(station?.country ?? null);
   const language = nonEmpty(station?.language ?? null);
   const tags = nonEmpty(station?.tags ?? null);
@@ -340,7 +343,8 @@ export default function RadioView({ onBack }: RadioViewProps) {
   const bitrate = station?.bitrate && station.bitrate > 0 ? `${station.bitrate} kbit/s` : null;
   const quality = [codec, bitrate].filter(Boolean).join(' · ');
   const showStation =
-    (radioStatus?.state === 'LOADING' || radioStatus?.state === 'PLAYING') && station !== null;
+    (radioStatus?.state === 'LOADING' || radioStatus?.state === 'PLAYING') &&
+    (station != null || streamUrl !== null);
 
   return (
     <section className="radio-screen">
@@ -396,7 +400,7 @@ export default function RadioView({ onBack }: RadioViewProps) {
               )}
       </section>
 
-      {showStation && station && (
+      {showStation && (
         <article
           className={`radio-station${favicon && failedFavicon !== favicon ? ' radio-station--with-favicon' : ''}`}
           aria-label={name ?? RADIO_MESSAGES.title}
@@ -421,7 +425,7 @@ export default function RadioView({ onBack }: RadioViewProps) {
                 <div>
                   <dt>{RADIO_MESSAGES.websiteLabel}</dt>
                   <dd>
-                    <a href={homepage} target="_blank" rel="noopener noreferrer">{station.homepage}</a>
+                    <a href={homepage} target="_blank" rel="noopener noreferrer">{station?.homepage}</a>
                   </dd>
                 </div>
               )}

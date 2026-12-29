@@ -13,6 +13,8 @@ public record RadioStatus(
         @Schema(description = "Actuele programmatitel; null als die niet beschikbaar is.", nullable = true)
         String title,
         @Schema(description = "Actuele mpv-streammetadata; null als deze niet beschikbaar is.", nullable = true)
-        Map<String, String> metadata
+        Map<String, String> metadata,
+        @Schema(description = "Actuele stream-URL; null wanneer geen stream is gekozen.", nullable = true)
+        String streamUrl
 ) {
 }

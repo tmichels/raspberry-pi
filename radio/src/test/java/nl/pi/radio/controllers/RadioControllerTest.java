@@ -85,11 +85,13 @@ class RadioControllerTest {
     @Test
     void playReturnsTheCompleteStationContractAndAnExplicitNullTitle() throws Exception {
         Station station = stationFixture();
-        when(radioService.play()).thenReturn(new RadioStatus(RadioState.PLAYING, station, null, null));
+        when(radioService.play()).thenReturn(
+                new RadioStatus(RadioState.PLAYING, station, null, null, station.urlResolved()));
 
         String response = mvc.perform(post("/api/radio/play").with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("PLAYING"))
+                .andExpect(jsonPath("$.streamUrl").value(station.urlResolved()))
                 .andReturn().getResponse().getContentAsString();
 
         JsonNode json = objectMapper.readTree(response);
@@ -107,12 +109,13 @@ class RadioControllerTest {
         Station station = stationFixture();
         Map<String, String> metadata = Map.of("title", "Live title", "artist", "Live artist");
         when(radioService.status()).thenReturn(
-                new RadioStatus(RadioState.PLAYING, station, "Live title", metadata));
+                new RadioStatus(RadioState.PLAYING, station, "Live title", metadata, station.urlResolved()));
 
         String response = mvc.perform(get("/api/radio/status").with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("PLAYING"))
                 .andExpect(jsonPath("$.title").value("Live title"))
+                .andExpect(jsonPath("$.streamUrl").value(station.urlResolved()))
                 .andExpect(jsonPath("$.metadata.title").value("Live title"))
                 .andExpect(jsonPath("$.metadata.artist").value("Live artist"))
                 .andReturn().getResponse().getContentAsString();
@@ -171,7 +174,7 @@ class RadioControllerTest {
     @Test
     void playUrlPassesTheUrlToTheService() throws Exception {
         String url = "https://icecast.omroep.nl/radio1-bb-mp3";
-        when(radioService.playUrl(url)).thenReturn(new RadioStatus(RadioState.PLAYING, null, "Live", null));
+        when(radioService.playUrl(url)).thenReturn(new RadioStatus(RadioState.PLAYING, null, "Live", null, url));
 
         mvc.perform(post("/radio/api/radio/play-url").contextPath("/radio").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -179,6 +182,7 @@ class RadioControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value("PLAYING"))
                 .andExpect(jsonPath("$.station").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.streamUrl").value(url))
                 .andExpect(jsonPath("$.title").value("Live"));
 
         verify(radioService).playUrl(url);
@@ -276,6 +280,7 @@ class RadioControllerTest {
         assertThat(radioStatus.has("station")).isTrue();
         assertThat(radioStatus.has("title")).isTrue();
         assertThat(radioStatus.has("metadata")).isTrue();
+        assertThat(radioStatus.has("streamUrl")).isTrue();
         JsonNode stationSchema = schemas.path("Station").path("properties");
         STATION_FIELDS.forEach(field -> assertThat(stationSchema.has(field)).as(field).isTrue());
         assertThat(contract.at("/components/securitySchemes/bearerAuth/scheme").asString())

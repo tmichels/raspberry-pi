@@ -24,6 +24,7 @@ public class RadioService {
 
     private RadioState state = RadioState.STOPPED;
     private Station currentStation;
+    private String directStreamUrl;
 
     public RadioService(StationRepository stationRepository,
                         MpvPlayer mpvPlayer,
@@ -36,6 +37,7 @@ public class RadioService {
     public RadioStatus play() {
         state = RadioState.LOADING;
         currentStation = null;
+        directStreamUrl = null;
         long deadline = System.nanoTime() + properties.playTimeout().toNanos();
         int attempt = 0;
         log.info("Starting radio playback; timeout={}", properties.playTimeout());
@@ -71,11 +73,15 @@ public class RadioService {
     public RadioStatus playUrl(String url) {
         state = RadioState.LOADING;
         currentStation = null;
+        directStreamUrl = url;
         RadioState result = RadioState.STOPPED;
         try {
             result = mpvPlayer.play(url);
         } finally {
             state = result;
+            if (result != RadioState.PLAYING) {
+                directStreamUrl = null;
+            }
         }
         if (result != RadioState.PLAYING) {
             throw new RadioPlaybackException(PLAY_URL_FAILED_MESSAGE);
@@ -88,6 +94,7 @@ public class RadioService {
         mpvPlayer.stop();
         state = RadioState.STOPPED;
         currentStation = null;
+        directStreamUrl = null;
         log.info("Radio playback stopped");
     }
 
@@ -98,6 +105,7 @@ public class RadioService {
     private RadioStatus currentStatus() {
         String title = state == RadioState.PLAYING ? mpvPlayer.mediaTitle() : null;
         Map<String, String> metadata = state == RadioState.PLAYING ? mpvPlayer.metadata() : null;
-        return new RadioStatus(state, currentStation, title, metadata);
+        String streamUrl = currentStation != null ? currentStation.urlResolved() : directStreamUrl;
+        return new RadioStatus(state, currentStation, title, metadata, streamUrl);
     }
 }

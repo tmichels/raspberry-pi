@@ -13,8 +13,9 @@ function radioResponse(
   state: 'STOPPED' | 'LOADING' | 'PLAYING' = 'STOPPED',
   station: Record<string, unknown> | null = null,
   title: string | null = null,
+  streamUrl: string | null = null,
 ) {
-  return new Response(JSON.stringify({ state, station, title }), {
+  return new Response(JSON.stringify({ state, station, title, streamUrl }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   });
@@ -213,16 +214,75 @@ describe('RadioView', () => {
       signal: expect.any(AbortSignal),
     });
 
-    finishPlay(radioResponse('PLAYING'));
+    finishPlay(radioResponse('PLAYING', null, 'Configured stream title', preset.url));
 
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe(RADIO_MESSAGES.statusPlaying));
+    expect(screen.getByRole('heading', { name: preset.name })).toBeDefined();
+    expect(screen.getByText('Configured stream title')).toBeDefined();
+    expect(screen.getByText(preset.url)).toBeDefined();
+    expect(screen.queryByText('Nederland')).toBeNull();
+    expect(screen.queryByText('MP3 · 128 kbit/s')).toBeNull();
     expect(screen.getByRole('button', { name: preset.name }).hasAttribute('disabled')).toBe(false);
     expect(screen.getByRole('button', { name: RADIO_MESSAGES.stopButton }).hasAttribute('disabled')).toBe(false);
   });
 
+  it('restores configured station details from status, refreshes the title, and clears them on stop', async () => {
+    const preset = presets[1];
+    radioFetch
+      .mockResolvedValueOnce(radioResponse('PLAYING', null, 'Initial title', preset.url))
+      .mockResolvedValueOnce(radioResponse('PLAYING', null, 'Updated title', preset.url))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    render(<RadioView onBack={vi.fn()} />);
+
+    expect(await screen.findByRole('heading', { name: preset.name })).toBeDefined();
+    expect(screen.getByText('Initial title')).toBeDefined();
+    expect(screen.getByText(preset.url)).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: RADIO_MESSAGES.statusButton }));
+
+    expect(await screen.findByText('Updated title')).toBeDefined();
+    expect(screen.queryByText('Initial title')).toBeNull();
+    expect(screen.getByRole('heading', { name: preset.name })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: RADIO_MESSAGES.stopButton }));
+
+    await waitFor(() => expect(screen.queryByRole('article')).toBeNull());
+    expect(screen.queryByText(preset.url)).toBeNull();
+    expect(screen.getByRole('button', { name: preset.name })).toBeDefined();
+  });
+
+  it('shows stream details before the station list arrives and resolves the configured name afterwards', async () => {
+    let finishStations!: (response: Response) => void;
+    const preset = presets[0];
+    radioFetch.mockResolvedValueOnce(radioResponse('PLAYING', null, null, preset.url));
+    stationsFetch.mockImplementationOnce(() => new Promise((resolve) => {
+      finishStations = resolve;
+    }));
+
+    render(<RadioView onBack={vi.fn()} />);
+
+    expect(await screen.findByText(preset.url)).toBeDefined();
+    expect(screen.getByText(RADIO_MESSAGES.noTitle)).toBeDefined();
+    expect(screen.queryByRole('heading', { name: preset.name })).toBeNull();
+    finishStations(new Response(JSON.stringify(presets)));
+
+    expect(await screen.findByRole('heading', { name: preset.name })).toBeDefined();
+  });
+
+  it('shows the title and URL of an unconfigured stream without inventing station information', async () => {
+    const url = 'https://other.example/live';
+    radioFetch.mockResolvedValueOnce(radioResponse('PLAYING', null, 'Other title', url));
+
+    render(<RadioView onBack={vi.fn()} />);
+
+    expect(await screen.findByText('Other title')).toBeDefined();
+    expect(screen.getByText(url)).toBeDefined();
+    expect(screen.getByRole('article').querySelector('h2')).toBeNull();
+    expect(screen.queryByText(RADIO_MESSAGES.countryLabel)).toBeNull();
+  });
+
   it('shows a direct playback failure and re-enables station buttons', async () => {
     radioFetch
-      .mockResolvedValueOnce(radioResponse())
+      .mockResolvedValueOnce(radioResponse('PLAYING', null, 'Previous stream title', presets[1].url))
       .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'De stream kon niet worden afgespeeld.' }), {
         status: 500,
         headers: { 'Content-Type': 'application/problem+json' },
@@ -230,11 +290,25 @@ describe('RadioView', () => {
 
     render(<RadioView onBack={vi.fn()} />);
     const button = await screen.findByRole('button', { name: 'NPO Radio 1' });
+    await screen.findByText('Previous stream title');
     fireEvent.click(button);
 
     expect((await screen.findByRole('alert')).textContent).toBe('De stream kon niet worden afgespeeld.');
     expect(button.hasAttribute('disabled')).toBe(false);
     expect(screen.getByRole('status').textContent).toBe(RADIO_MESSAGES.statusUnknown);
+    expect(screen.queryByRole('article')).toBeNull();
+    expect(screen.queryByText(presets[1].url)).toBeNull();
+  });
+
+  it('rejects a malformed stream URL in the status response', async () => {
+    radioFetch.mockResolvedValueOnce(new Response(JSON.stringify({
+      state: 'PLAYING', station: null, title: 'Title', streamUrl: 123,
+    })));
+
+    render(<RadioView onBack={vi.fn()} />);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(RADIO_MESSAGES.errorUnexpectedResponse);
+    expect(screen.queryByRole('article')).toBeNull();
   });
 
   it('shows an empty station list without hiding the existing controls', async () => {

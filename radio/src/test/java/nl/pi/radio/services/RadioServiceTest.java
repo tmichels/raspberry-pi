@@ -50,7 +50,8 @@ class RadioServiceTest {
 
         RadioStatus result = radioService.play();
 
-        assertThat(result).isEqualTo(new RadioStatus(RadioState.PLAYING, station, "Live title", metadata));
+        assertThat(result).isEqualTo(new RadioStatus(
+                RadioState.PLAYING, station, "Live title", metadata, station.urlResolved()));
         InOrder order = inOrder(stationRepository, mpvPlayer);
         order.verify(stationRepository).findRandomStation();
         order.verify(mpvPlayer).play(station.urlResolved());
@@ -99,14 +100,14 @@ class RadioServiceTest {
         Station station = station("Station during load");
         when(stationRepository.findRandomStation()).thenAnswer(invocation -> {
             assertThat(radioService.status())
-                    .isEqualTo(new RadioStatus(RadioState.LOADING, null, null, null));
+                    .isEqualTo(new RadioStatus(RadioState.LOADING, null, null, null, null));
             verify(mpvPlayer, never()).mediaTitle();
             verify(mpvPlayer, never()).metadata();
             return station;
         });
         when(mpvPlayer.play(station.urlResolved())).thenAnswer(invocation -> {
             assertThat(radioService.status())
-                    .isEqualTo(new RadioStatus(RadioState.LOADING, station, null, null));
+                    .isEqualTo(new RadioStatus(RadioState.LOADING, station, null, null, station.urlResolved()));
             verify(mpvPlayer, never()).mediaTitle();
             verify(mpvPlayer, never()).metadata();
             return RadioState.PLAYING;
@@ -129,7 +130,7 @@ class RadioServiceTest {
                 .isInstanceOf(RadioPlayTimeoutException.class)
                 .hasMessage("Afspeelverzoek heeft de maximale wachttijd overschreden.");
 
-        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null, null));
         verify(stationRepository).findRandomStation();
         verify(mpvPlayer).play(station.urlResolved());
         verify(mpvPlayer, never()).mediaTitle();
@@ -137,7 +138,7 @@ class RadioServiceTest {
 
     @Test
     void statusDoesNotRequestATitleWhenStopped() {
-        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null, null));
         verify(mpvPlayer, never()).mediaTitle();
     }
 
@@ -146,7 +147,7 @@ class RadioServiceTest {
         radioService.stop();
         radioService.stop();
 
-        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null, null));
         verify(mpvPlayer, org.mockito.Mockito.times(2)).stop();
         verify(mpvPlayer, never()).mediaTitle();
     }
@@ -155,13 +156,13 @@ class RadioServiceTest {
     void playsAUrlWithoutAStationAndCanBeStopped() {
         when(mpvPlayer.play(STREAM_URL)).thenAnswer(invocation -> {
             assertThat(radioService.status())
-                    .isEqualTo(new RadioStatus(RadioState.LOADING, null, null, null));
+                    .isEqualTo(new RadioStatus(RadioState.LOADING, null, null, null, STREAM_URL));
             return RadioState.PLAYING;
         });
         when(mpvPlayer.mediaTitle()).thenReturn("Live title");
         when(mpvPlayer.metadata()).thenReturn(Map.of("artist", "Live artist"));
         RadioStatus expected = new RadioStatus(
-                RadioState.PLAYING, null, "Live title", Map.of("artist", "Live artist"));
+                RadioState.PLAYING, null, "Live title", Map.of("artist", "Live artist"), STREAM_URL);
 
         assertThat(radioService.playUrl(STREAM_URL)).isEqualTo(expected);
         assertThat(radioService.status()).isEqualTo(expected);
@@ -170,7 +171,7 @@ class RadioServiceTest {
 
         radioService.stop();
 
-        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null, null));
         verify(mpvPlayer).stop();
     }
 
@@ -183,7 +184,7 @@ class RadioServiceTest {
                 .isInstanceOf(RadioPlaybackException.class)
                 .hasMessage("De stream kon niet worden afgespeeld.");
 
-        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null, null));
         verify(mpvPlayer).play(STREAM_URL);
     }
 
@@ -195,8 +196,22 @@ class RadioServiceTest {
 
         assertThatThrownBy(() -> radioService.playUrl(STREAM_URL)).isSameAs(failure);
 
-        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null, null));
         verify(mpvPlayer).play(STREAM_URL);
+    }
+
+    @Test
+    void clearsTheDirectStreamUrlWhenSwitchingToARandomStation() {
+        when(mpvPlayer.play(STREAM_URL)).thenReturn(RadioState.PLAYING);
+        radioService.playUrl(STREAM_URL);
+        Station station = station("Random station");
+        when(stationRepository.findRandomStation()).thenAnswer(invocation -> {
+            assertThat(radioService.status().streamUrl()).isNull();
+            return station;
+        });
+        when(mpvPlayer.play(station.urlResolved())).thenReturn(RadioState.PLAYING);
+
+        assertThat(radioService.play().streamUrl()).isEqualTo(station.urlResolved());
     }
 
     private void playStation() {
