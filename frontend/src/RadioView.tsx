@@ -359,11 +359,6 @@ export default function RadioView({ onBack }: RadioViewProps) {
           </p>
         </div>
         <div className="log-actions">
-          <button type="button" disabled={isBusy} onClick={() => void runRequest({ action: 'play' })}>
-            {radioStatus?.state === 'LOADING' || radioStatus?.state === 'PLAYING'
-              ? RADIO_MESSAGES.newStationButton
-              : RADIO_MESSAGES.playButton}
-          </button>
           <button type="button" disabled={isBusy || !canStop} onClick={() => void runRequest({ action: 'stop' })}>
             {RADIO_MESSAGES.stopButton}
           </button>
@@ -378,6 +373,9 @@ export default function RadioView({ onBack }: RadioViewProps) {
 
       <section className="radio-presets" aria-labelledby="radio-presets-title">
         <h2 id="radio-presets-title">{RADIO_MESSAGES.stationsTitle}</h2>
+        <button type="button" disabled={isBusy} onClick={() => void runRequest({ action: 'play' })}>
+          {RADIO_MESSAGES.playButton}
+        </button>
         {stationsError
           ? <p className="radio-error" role="alert">{stationsError}</p>
           : stations === null

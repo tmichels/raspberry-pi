@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RadioView from './RadioView';
@@ -111,6 +111,22 @@ describe('RadioView', () => {
     expect(screen.getByRole('heading', { name: 'Radio <script>alert(1)</script>' }).querySelector('script')).toBeNull();
   });
 
+  it('places the random station button under Radiostations with presets grouped in a separate row below', async () => {
+    render(<RadioView onBack={vi.fn()} />);
+    const region = screen.getByRole('region', { name: RADIO_MESSAGES.stationsTitle });
+    const randomButton = within(region).getByRole('button', { name: 'Willekeurig' });
+    const firstPreset = await within(region).findByRole('button', { name: presets[0].name });
+    const secondPreset = within(region).getByRole('button', { name: presets[1].name });
+    const presetRow = firstPreset.parentElement;
+
+    expect(randomButton.parentElement).toBe(region);
+    expect(presetRow).not.toBe(region);
+    expect(presetRow?.parentElement).toBe(region);
+    expect(secondPreset.parentElement).toBe(presetRow);
+    expect(randomButton.nextElementSibling).toBe(presetRow);
+    expect(screen.getByRole('heading', { name: RADIO_MESSAGES.title }).closest('header')?.contains(randomButton)).toBe(false);
+  });
+
   it('sends Play without a body, disables actions while pending, and clears stale station data on failure', async () => {
     let finishPlay!: (response: Response) => void;
     radioFetch
@@ -121,7 +137,7 @@ describe('RadioView', () => {
 
     render(<RadioView onBack={vi.fn()} />);
     await waitFor(() => expect(screen.getByText('Previous title')).toBeDefined());
-    fireEvent.click(screen.getByRole('button', { name: RADIO_MESSAGES.newStationButton }));
+    fireEvent.click(screen.getByRole('button', { name: RADIO_MESSAGES.playButton }));
 
     expect(screen.queryByText('Previous title')).toBeNull();
     expect(screen.getByRole('button', { name: RADIO_MESSAGES.playButton }).hasAttribute('disabled')).toBe(true);
