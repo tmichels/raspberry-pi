@@ -1,6 +1,7 @@
 package nl.pi.radio.services;
 
 import nl.pi.radio.config.RadioProperties;
+import nl.pi.radio.models.RadioState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -56,7 +57,7 @@ class MpvPlayerTest {
         MpvPlayer player = player(factory, Duration.ofSeconds(2), Duration.ofMillis(200));
         long start = System.nanoTime();
 
-        assertThat(player.play("https://stream.test/radio")).isTrue();
+        assertThat(player.play("https://stream.test/radio")).isEqualTo(RadioState.PLAYING);
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(1));
         assertThat(factory.commands()).containsSubsequence(
@@ -76,10 +77,10 @@ class MpvPlayerTest {
             player.stop();
             assertThat(startCount.get()).isZero();
 
-            assertThat(player.play("https://stream.test/one")).isTrue();
+            assertThat(player.play("https://stream.test/one")).isEqualTo(RadioState.PLAYING);
             player.stop();
             assertThat(player.isRunning()).isTrue();
-            assertThat(player.play("https://stream.test/two")).isTrue();
+            assertThat(player.play("https://stream.test/two")).isEqualTo(RadioState.PLAYING);
 
             assertThat(startCount.get()).isEqualTo(1);
             assertThat(factory.commands()).containsSubsequence(
@@ -105,7 +106,7 @@ class MpvPlayerTest {
         MpvPlayer player = player(factory, Duration.ofMillis(350), Duration.ofMillis(100));
         long start = System.nanoTime();
 
-        assertThat(player.play("https://stream.test/never-starts")).isFalse();
+        assertThat(player.play("https://stream.test/never-starts")).isEqualTo(RadioState.STOPPED);
 
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
         assertThat(elapsed).isLessThan(Duration.ofSeconds(1));
@@ -117,6 +118,20 @@ class MpvPlayerTest {
                 .contains("last core-idle response=")
                 .contains("\"data\":true");
         player.close();
+    }
+
+    @Test
+    void returnsStoppedWhenMpvRejectsTheStream() {
+        FakeMpvFactory factory = new FakeMpvFactory(tempDir.resolve("rejected.sock"), request ->
+                response(request, "loadfile".equals(commandName(request)) ? "error" : "success", null));
+        MpvPlayer player = player(factory, Duration.ofSeconds(1), Duration.ofMillis(100));
+        try {
+            assertThat(player.play("https://stream.test/rejected")).isEqualTo(RadioState.STOPPED);
+            assertThat(factory.commands()).contains(List.of("stop"))
+                    .doesNotContain(List.of("get_property", "core-idle"));
+        } finally {
+            player.close();
+        }
     }
 
     @Test
@@ -210,7 +225,7 @@ class MpvPlayerTest {
             return response(request, "success", null);
         }, startCount);
         MpvPlayer player = player(factory, Duration.ofSeconds(1), Duration.ofMillis(100));
-        assertThat(player.play("https://stream.test/one")).isTrue();
+        assertThat(player.play("https://stream.test/one")).isEqualTo(RadioState.PLAYING);
 
         factory.lastProcess().crash();
         assertThat(factory.lastProcess().exited.await(1, TimeUnit.SECONDS)).isTrue();
@@ -219,7 +234,7 @@ class MpvPlayerTest {
         player.stop();
         assertThat(startCount.get()).isEqualTo(1);
 
-        assertThat(player.play("https://stream.test/two")).isTrue();
+        assertThat(player.play("https://stream.test/two")).isEqualTo(RadioState.PLAYING);
         assertThat(startCount.get()).isEqualTo(2);
         player.close();
     }
@@ -254,7 +269,8 @@ class MpvPlayerTest {
                 .withUserConfiguration(MpvProcessManager.class, MpvPlayer.class)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(MpvPlayer.class).play("https://stream.test/live")).isTrue();
+                    assertThat(context.getBean(MpvPlayer.class).play("https://stream.test/live"))
+                            .isEqualTo(RadioState.PLAYING);
                     assertThat(factory.lastProcess().isAlive()).isTrue();
                 });
 

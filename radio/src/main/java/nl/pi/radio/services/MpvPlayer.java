@@ -4,6 +4,7 @@ import jakarta.annotation.PreDestroy;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import nl.pi.radio.config.RadioProperties;
+import nl.pi.radio.models.RadioState;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
@@ -24,12 +25,13 @@ public class MpvPlayer {
     /**
      * Laadt een stream en wacht maximaal de ingestelde stationdeadline tot mpv
      * meldt dat de speler niet langer idle is.
+     * Geeft PLAYING terug bij succes en anders STOPPED.
      */
-    public boolean play(String url) {
+    public RadioState play(String url) {
         var session = processManager.startIfNeeded();
         try {
             if (loadAndWait(session, url)) {
-                return true;
+                return RadioState.PLAYING;
             }
         } catch (MpvPlayerException exception) {
             try {
@@ -40,7 +42,7 @@ public class MpvPlayer {
             throw exception;
         }
         stop(session);
-        return false;
+        return RadioState.STOPPED;
     }
 
     private boolean loadAndWait(MpvProcessManager.Session session, String url) {

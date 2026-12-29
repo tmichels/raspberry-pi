@@ -5,9 +5,12 @@ import nl.pi.radio.models.RadioStatus;
 import nl.pi.radio.models.Station;
 import nl.pi.radio.services.MpvPlayer;
 import nl.pi.radio.services.RadioPlayTimeoutException;
+import nl.pi.radio.services.RadioPlaybackException;
 import nl.pi.radio.services.RadioService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -166,8 +169,63 @@ class RadioControllerTest {
     }
 
     @Test
+    void playUrlPassesTheUrlToTheService() throws Exception {
+        String url = "https://icecast.omroep.nl/radio1-bb-mp3";
+        when(radioService.playUrl(url)).thenReturn(new RadioStatus(RadioState.PLAYING, null, "Live", null));
+
+        mvc.perform(post("/radio/api/radio/play-url").contextPath("/radio").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"" + url + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("PLAYING"))
+                .andExpect(jsonPath("$.station").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.title").value("Live"));
+
+        verify(radioService).playUrl(url);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "", "{", "null", "{}", "{\"url\":null}", "{\"url\":\"\"}", "{\"url\":\"  \"}",
+            "{\"url\":\"radio1-bb-mp3\"}", "{\"url\":\"//icecast.omroep.nl/radio1\"}",
+            "{\"url\":\"http:radio1\"}", "{\"url\":\"https:///radio1\"}",
+            "{\"url\":\"http://exa mple.test/\"}", "{\"url\":\"/etc/passwd\"}",
+            "{\"url\":\"file:///etc/passwd\"}", "{\"url\":\"edl://secret\"}",
+            "{\"url\":\"memory://secret\"}", "{\"url\":\"ftp://example.test/secret\"}"
+    })
+    void playUrlRejectsInvalidInput(String body) throws Exception {
+        mvc.perform(post("/api/radio/play-url").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.detail").value(
+                        "Geef een JSON-body met een geldige http- of https-URL."));
+
+        verifyNoInteractions(radioService, mpvPlayer);
+    }
+
+    @Test
+    void playUrlFailureReturnsAProblemDetail() throws Exception {
+        when(radioService.playUrl("http://stream.test/live"))
+                .thenThrow(new RadioPlaybackException("De stream kon niet worden afgespeeld."));
+
+        mvc.perform(post("/api/radio/play-url").with(jwt())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"http://stream.test/live\"}"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.detail").value("De stream kon niet worden afgespeeld."));
+    }
+
+    @Test
     void rejectsMissingAndInvalidTokensWithoutCallingTheServiceOrPlayer(CapturedOutput output) throws Exception {
         mvc.perform(post("/api/radio/play")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/radio/play-url")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"url\":\"http://stream.test/live\"}"))
+                .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/radio/stop").header("Authorization", "Bearer not-a-valid-jwt"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/radio/stations")).andExpect(status().isUnauthorized());
@@ -196,6 +254,10 @@ class RadioControllerTest {
         assertThat(paths.at("/~1api~1radio~1status/get/responses").has("200")).isTrue();
         assertThat(paths.at("/~1api~1radio~1status/get/responses").has("401")).isTrue();
         assertThat(paths.at("/~1api~1radio~1status/get/responses").has("500")).isTrue();
+        JsonNode playUrl = paths.at("/~1api~1radio~1play-url/post");
+        assertThat(playUrl.path("responses").propertyNames()).contains("200", "400", "401", "500");
+        assertThat(playUrl.at("/requestBody/content/application~1json/schema/$ref").asString())
+                .isEqualTo("#/components/schemas/PlayUrlRequest");
         JsonNode stations = paths.at("/~1api~1radio~1stations/get");
         assertThat(stations.path("responses").has("200")).isTrue();
         assertThat(stations.path("responses").has("401")).isTrue();

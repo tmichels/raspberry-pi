@@ -16,6 +16,7 @@ public class RadioService {
 
     private static final String PLAY_TIMEOUT_MESSAGE =
             "Afspeelverzoek heeft de maximale wachttijd overschreden.";
+    private static final String PLAY_URL_FAILED_MESSAGE = "De stream kon niet worden afgespeeld.";
 
     private final StationRepository stationRepository;
     private final MpvPlayer mpvPlayer;
@@ -49,7 +50,7 @@ public class RadioService {
                         attempt, station.name(), station.countryCode(),
                         station.languageCodes(), station.homepage(), station.urlResolved());
 
-                if (mpvPlayer.play(station.urlResolved())) {
+                if (mpvPlayer.play(station.urlResolved()) == RadioState.PLAYING) {
                     state = RadioState.PLAYING;
                     log.info("Playback started on attempt {}: station={}", attempt, station.name());
                     return currentStatus();
@@ -65,6 +66,21 @@ public class RadioService {
         currentStation = null;
         log.warn("Radio playback timed out after {} attempts; timeout={}", attempt, properties.playTimeout());
         throw new RadioPlayTimeoutException(PLAY_TIMEOUT_MESSAGE);
+    }
+
+    public RadioStatus playUrl(String url) {
+        state = RadioState.LOADING;
+        currentStation = null;
+        RadioState result = RadioState.STOPPED;
+        try {
+            result = mpvPlayer.play(url);
+        } finally {
+            state = result;
+        }
+        if (result != RadioState.PLAYING) {
+            throw new RadioPlaybackException(PLAY_URL_FAILED_MESSAGE);
+        }
+        return currentStatus();
     }
 
     public void stop() {

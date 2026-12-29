@@ -22,10 +22,13 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(OutputCaptureExtension.class)
 class RadioServiceTest {
+
+    private static final String STREAM_URL = "https://icecast.omroep.nl/radio1-bb-mp3";
 
     private final StationRepository stationRepository = mock(StationRepository.class);
     private final MpvPlayer mpvPlayer = mock(MpvPlayer.class);
@@ -40,7 +43,7 @@ class RadioServiceTest {
     void playsTheFirstStationAndReturnsItsCurrentTitle() {
         Station station = station("First station");
         when(stationRepository.findRandomStation()).thenReturn(station);
-        when(mpvPlayer.play(station.urlResolved())).thenReturn(true);
+        when(mpvPlayer.play(station.urlResolved())).thenReturn(RadioState.PLAYING);
         when(mpvPlayer.mediaTitle()).thenReturn("Live title");
         Map<String, String> metadata = Map.of("artist", "Live artist");
         when(mpvPlayer.metadata()).thenReturn(metadata);
@@ -61,8 +64,8 @@ class RadioServiceTest {
         Station first = station("First station");
         Station second = station("Second station");
         when(stationRepository.findRandomStation()).thenReturn(first, second);
-        when(mpvPlayer.play(first.urlResolved())).thenReturn(false);
-        when(mpvPlayer.play(second.urlResolved())).thenReturn(true);
+        when(mpvPlayer.play(first.urlResolved())).thenReturn(RadioState.STOPPED);
+        when(mpvPlayer.play(second.urlResolved())).thenReturn(RadioState.PLAYING);
         when(mpvPlayer.mediaTitle()).thenReturn(null);
 
         RadioStatus result = radioService.play();
@@ -80,7 +83,7 @@ class RadioServiceTest {
         when(stationRepository.findRandomStation())
                 .thenThrow(new IllegalStateException("Radio Browser unavailable"))
                 .thenReturn(second);
-        when(mpvPlayer.play(second.urlResolved())).thenReturn(true);
+        when(mpvPlayer.play(second.urlResolved())).thenReturn(RadioState.PLAYING);
 
         RadioStatus result = radioService.play();
 
@@ -106,7 +109,7 @@ class RadioServiceTest {
                     .isEqualTo(new RadioStatus(RadioState.LOADING, station, null, null));
             verify(mpvPlayer, never()).mediaTitle();
             verify(mpvPlayer, never()).metadata();
-            return true;
+            return RadioState.PLAYING;
         });
 
         assertThat(radioService.play().state()).isEqualTo(RadioState.PLAYING);
@@ -119,7 +122,7 @@ class RadioServiceTest {
             Thread.sleep(40);
             return station;
         });
-        when(mpvPlayer.play(station.urlResolved())).thenReturn(false);
+        when(mpvPlayer.play(station.urlResolved())).thenReturn(RadioState.STOPPED);
         radioService = new RadioService(stationRepository, mpvPlayer, properties(Duration.ofMillis(20)));
 
         assertThatThrownBy(radioService::play)
@@ -146,6 +149,61 @@ class RadioServiceTest {
         assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
         verify(mpvPlayer, org.mockito.Mockito.times(2)).stop();
         verify(mpvPlayer, never()).mediaTitle();
+    }
+
+    @Test
+    void playsAUrlWithoutAStationAndCanBeStopped() {
+        when(mpvPlayer.play(STREAM_URL)).thenAnswer(invocation -> {
+            assertThat(radioService.status())
+                    .isEqualTo(new RadioStatus(RadioState.LOADING, null, null, null));
+            return RadioState.PLAYING;
+        });
+        when(mpvPlayer.mediaTitle()).thenReturn("Live title");
+        when(mpvPlayer.metadata()).thenReturn(Map.of("artist", "Live artist"));
+        RadioStatus expected = new RadioStatus(
+                RadioState.PLAYING, null, "Live title", Map.of("artist", "Live artist"));
+
+        assertThat(radioService.playUrl(STREAM_URL)).isEqualTo(expected);
+        assertThat(radioService.status()).isEqualTo(expected);
+        verify(mpvPlayer).play(STREAM_URL);
+        verifyNoInteractions(stationRepository);
+
+        radioService.stop();
+
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
+        verify(mpvPlayer).stop();
+    }
+
+    @Test
+    void clearsThePreviousStationWhenAUrlDoesNotStart() {
+        playStation();
+        when(mpvPlayer.play(STREAM_URL)).thenReturn(RadioState.STOPPED);
+
+        assertThatThrownBy(() -> radioService.playUrl(STREAM_URL))
+                .isInstanceOf(RadioPlaybackException.class)
+                .hasMessage("De stream kon niet worden afgespeeld.");
+
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
+        verify(mpvPlayer).play(STREAM_URL);
+    }
+
+    @Test
+    void clearsThePreviousStationAndRethrowsWhenThePlayerFails() {
+        playStation();
+        MpvPlayerException failure = new MpvPlayerException("IPC failed");
+        when(mpvPlayer.play(STREAM_URL)).thenThrow(failure);
+
+        assertThatThrownBy(() -> radioService.playUrl(STREAM_URL)).isSameAs(failure);
+
+        assertThat(radioService.status()).isEqualTo(new RadioStatus(RadioState.STOPPED, null, null, null));
+        verify(mpvPlayer).play(STREAM_URL);
+    }
+
+    private void playStation() {
+        Station station = station("Earlier station");
+        when(stationRepository.findRandomStation()).thenReturn(station);
+        when(mpvPlayer.play(station.urlResolved())).thenReturn(RadioState.PLAYING);
+        radioService.play();
     }
 
     private static Station station(String name) {

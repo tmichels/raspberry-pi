@@ -105,6 +105,24 @@ radio:
       url: https://icecast.omroep.nl/radio2-bb-mp3
 ```
 
+## Een stream-URL afspelen
+
+`POST /radio/api/radio/play-url` speelt de aangeleverde stream direct af,
+zonder Radio Browser. Het endpoint vereist een geldig bearer-token en een
+JSON-body (`Content-Type: application/json`):
+
+```sh
+curl -X POST http://localhost:8082/radio/api/radio/play-url \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://icecast.omroep.nl/radio1-bb-mp3"}'
+```
+
+Alleen absolute `http`- en `https`-URL's met een host zijn toegestaan; anders
+volgt een `400`. De URL wordt eenmaal geprobeerd, met `RADIO_MPV_START_TIMEOUT`
+als wachttijd voor het starten; mislukt dit, dan volgt een `500`. Bij een
+directe stream is `station` in de response en in de status `null`.
+
 ## Audio
 
 De container koppelt `/dev/snd` en gebruikt `group_add: ["keep-groups"]`.

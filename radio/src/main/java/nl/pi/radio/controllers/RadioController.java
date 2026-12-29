@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import nl.pi.radio.config.RadioStationsProperties;
+import nl.pi.radio.models.PlayUrlRequest;
 import nl.pi.radio.models.RadioStation;
 import nl.pi.radio.models.RadioStatus;
 import nl.pi.radio.services.RadioService;
@@ -15,6 +16,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -58,6 +60,25 @@ public class RadioController {
     })
     public RadioStatus play() {
         return radioService.play();
+    }
+
+    @PostMapping("/play-url")
+    @Operation(summary = "Speel een directe stream-URL af",
+            description = "Probeert de aangeleverde http(s)-URL eenmalig af te spelen. "
+                    + "station is null in de response en in de status.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "De stream speelt.",
+                    content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                            schema = @Schema(implementation = RadioStatus.class))),
+            @ApiResponse(responseCode = "400", description = "De body ontbreekt of de URL is ongeldig.",
+                    content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ProblemDetail.class))),
+            @ApiResponse(responseCode = "500", description = "De stream kon niet worden afgespeeld.",
+                    content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                            schema = @Schema(implementation = ProblemDetail.class)))
+    })
+    public RadioStatus playUrl(@RequestBody PlayUrlRequest request) {
+        return radioService.playUrl(request.url());
     }
 
     @PostMapping("/stop")
