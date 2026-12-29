@@ -105,7 +105,7 @@ services:
       - pi-app
 
   pi-proxy:
-    image: docker.io/library/nginx:1.28
+    image: docker.io/library/nginx:1.31
     container_name: pi-proxy
     restart: unless-stopped
     network_mode: host
