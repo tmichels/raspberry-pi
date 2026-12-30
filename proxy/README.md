@@ -111,7 +111,10 @@ map wilt.
 ## Nginx controleren en starten
 
 Start de proxy samen met de andere services via de
-[root-README](../README.md#applicaties-starten-met-podman-compose). De service
+[root-README](../README.md#applicaties-starten-met-podman-compose). Compose
+bouwt met `proxy/Containerfile` de image `localhost/pi-proxy`, met daarin
+`nginx.conf` en de tijdzone Europe/Amsterdam. De certificaten zitten niet in de
+image; die worden alleen-lezen gemount. De service
 gebruikt `network_mode: host`, zodat Nginx de loopbackpoorten van de frontend
 en Keycloak bereikt en het echte client-IP ziet. Navidrome draait in dezelfde
 Compose-configuratie en is bereikbaar op `127.0.0.1:4533`. Voor de proxy is
@@ -124,9 +127,10 @@ de repositoryroot. Controleer eerst of poorten 80 en 443 vrij zijn:
 ss -ltn '( sport = :80 or sport = :443 )'
 ```
 
-Controleer de configuratie:
+Bouw de image en controleer de configuratie:
 
 ```sh
+podman-compose build pi-proxy &&
 podman-compose run --rm pi-proxy nginx -t
 ```
 
@@ -137,12 +141,13 @@ de proxy met:
 podman-compose up -d pi-proxy
 ```
 
-Als de proxy al draait, activeert `up -d` een gewijzigd configuratiebestand
-niet noodzakelijk. Laat Nginx de configuratie expliciet opnieuw inlezen:
+Na een wijziging aan `nginx.conf` moet de image opnieuw worden gebouwd; een
+reload is dan niet genoeg. Bouw, test en vervang de container met:
 
 ```sh
-podman-compose exec pi-proxy nginx -t &&
-podman-compose exec pi-proxy nginx -s reload
+podman-compose build pi-proxy &&
+podman-compose run --rm pi-proxy nginx -t &&
+podman-compose up -d pi-proxy
 ```
 
 Controleer vanaf de client of HTTP naar HTTPS wordt doorgestuurd en of alle
@@ -169,7 +174,7 @@ Voor `http://thomasmichels.nl/stream` verwacht je een redirect naar
 De HTTPS-route zonder afsluitende slash geeft vervolgens 308 naar `/stream/`.
 Geeft die route 404, controleer dan met `podman-compose exec pi-proxy nginx -T`
 of de container de HTTPS-server voor `thomasmichels.nl` en de
-`location = /stream` bevat. Herlaad daarna Nginx zoals hierboven.
+`location = /stream` bevat. Bouw en start de proxy anders opnieuw zoals hierboven.
 Een eerder ontvangen 308 kan in de browser gecachet zijn; open dan direct
 `https://thomasmichels.nl/stream/`.
 
@@ -179,8 +184,7 @@ De handmatige DNS-methode vernieuwt certificaten niet automatisch. Controleer
 de geldigheid met `sudo certbot certificates` en vraag vóór het verlopen op
 dezelfde manier een nieuw certificaat aan. Kopieer het daarna opnieuw met de
 `install`-commando's uit [Rootless inrichten](#rootless-inrichten). Laat Nginx
-na vernieuwing of een wijziging aan `nginx.conf` de configuratie en
-certificaten opnieuw inlezen:
+na vernieuwing de certificaten opnieuw inlezen:
 
 ```sh
 podman-compose exec pi-proxy nginx -t &&
