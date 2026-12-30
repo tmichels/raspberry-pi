@@ -6,6 +6,22 @@ De relatieve URL `/gitlab` heeft volgens GitLab de status beta.
 
 - [ ] Test `/gitlab/` en evt verhuizen naar `https://gitlab.thomasmichels.nl/` om het beta-subpad te vermijden.
 
+## Container Registry
+
+De Container Registry is bereikbaar op `https://registry.thomasmichels.nl` en
+heeft een eigen hostname omdat GitLab onder `/gitlab` draait. Voeg
+`registry.thomasmichels.nl` toe aan de lokale DNS die naar de Pi verwijst en
+aan het TLS-certificaat; zie de [proxyhandleiding](../proxy/README.md#namen-en-certificaat).
+
+Na het herstarten en herconfigureren van GitLab kun je met je GitLab-gebruikersnaam
+en een access token met de scope `read_registry` en `write_registry` inloggen:
+
+```sh
+podman login registry.thomasmichels.nl
+podman tag mijn-image:latest registry.thomasmichels.nl/groep/mijn-project:latest
+podman push registry.thomasmichels.nl/groep/mijn-project:latest
+```
+
 ## Keycloak instellen
 
 Maak in Keycloak een Gitlab client:

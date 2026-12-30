@@ -1,9 +1,12 @@
 external_url 'https://thomasmichels.nl/gitlab'
+registry_external_url 'https://registry.thomasmichels.nl'
 
 letsencrypt['enable'] = false
 gitlab_rails['nginx']['listen_port'] = 80
 gitlab_rails['nginx']['listen_https'] = false
 gitlab_rails['gitlab_shell_ssh_port'] = 2222
+registry_nginx['listen_port'] = 5050
+registry_nginx['listen_https'] = false
 
 puma['worker_processes'] = 0
 sidekiq['concurrency'] = 10

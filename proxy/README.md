@@ -15,6 +15,7 @@ de proxy controleert.
 | `https://thomasmichels.nl/stream/` | Navidrome op `127.0.0.1:4533` |
 | `https://thomasmichels.nl/denon/` | myMPD op `127.0.0.1:6681` |
 | `https://thomasmichels.nl/gitlab/` | GitLab op `127.0.0.1:8929` |
+| `https://registry.thomasmichels.nl` | GitLab Container Registry op `127.0.0.1:5050` |
 | `thomasmichels.nl:2222` (SSH) | GitLab-SSH op `127.0.0.1:2223` |
 
 Nginx stuurt HTTP-verzoeken met status 308 door naar HTTPS op hetzelfde domein.
@@ -34,8 +35,8 @@ Voer de proxycommando's op de Pi uit. Voer ze vanuit de root van deze
 repository uit, tenzij anders vermeld. Gebruik alleen het lokale netwerk;
 open geen routerpoorten.
 
-Laat alle drie de domeinnamen in je lokale netwerk naar de Pi verwijzen.
-Installeer Certbot op de Pi en vraag één certificaat voor alle drie de namen aan:
+Laat alle domeinnamen in je lokale netwerk naar de Pi verwijzen.
+Installeer Certbot op de Pi en vraag één certificaat voor alle namen aan:
 
 ```sh
 sudo apt update
@@ -43,8 +44,8 @@ sudo apt install certbot
 sudo certbot certonly \
   --manual \
   --preferred-challenges dns \
-  -d pi.thomasmichels.nl \
   -d login.thomasmichels.nl \
+  -d registry.thomasmichels.nl \
   -d thomasmichels.nl
 ```
 
@@ -54,14 +55,14 @@ domeinen gebruiken we Cloudflare:
 | Naam in Cloudflare       | Volledige recordnaam                       |
 |--------------------------|--------------------------------------------|
 | `_acme-challenge.login`  | `_acme-challenge.login.thomasmichels.nl`   |
-| `_acme-challenge.pi`     | `_acme-challenge.pi.thomasmichels.nl`      |
+| `_acme-challenge.registry` | `_acme-challenge.registry.thomasmichels.nl` |
 | `_acme-challenge`        | `_acme-challenge.thomasmichels.nl`         |
 
 Bevestig een controle pas in Certbot nadat de waarde publiek zichtbaar is:
 
 ```sh
 dig @1.1.1.1 TXT _acme-challenge.login.thomasmichels.nl +short
-dig @1.1.1.1 TXT _acme-challenge.pi.thomasmichels.nl +short
+dig @1.1.1.1 TXT _acme-challenge.registry.thomasmichels.nl +short
 dig @1.1.1.1 TXT _acme-challenge.thomasmichels.nl +short
 ```
 
@@ -154,9 +155,7 @@ Controleer vanaf de client of HTTP naar HTTPS wordt doorgestuurd en of alle
 HTTPS-adressen bereikbaar zijn:
 
 ```sh
-curl -I http://pi.thomasmichels.nl
 curl -I http://login.thomasmichels.nl
-curl -I https://pi.thomasmichels.nl
 curl -I https://login.thomasmichels.nl
 curl -I https://thomasmichels.nl/radio/swagger-ui.html
 curl -I https://thomasmichels.nl/backend/swagger-ui.html
