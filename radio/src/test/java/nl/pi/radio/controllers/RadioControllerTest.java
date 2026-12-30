@@ -69,7 +69,7 @@ class RadioControllerTest {
 
     @Test
     void stationsReturnsOnlyNamesAndStreamUrlsFromYaml() throws Exception {
-        mvc.perform(get("/radio/api/radio/stations").contextPath("/radio").with(jwt()))
+        mvc.perform(get("/api/radio/stations").with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json("""
@@ -175,7 +175,7 @@ class RadioControllerTest {
         String url = "https://icecast.omroep.nl/radio1-bb-mp3";
         when(radioService.playUrl(url)).thenReturn(new RadioStatus(RadioState.PLAYING, null, "Live", null, url));
 
-        mvc.perform(post("/radio/api/radio/play-url").contextPath("/radio").with(jwt())
+        mvc.perform(post("/api/radio/play-url").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"url\":\"" + url + "\"}"))
                 .andExpect(status().isOk())
@@ -242,11 +242,11 @@ class RadioControllerTest {
 
     @Test
     void servesOpenApiAndSwaggerAssetsWithoutAuthentication() throws Exception {
-        String openApi = mvc.perform(get("/api/v3/api-docs"))
+        String openApi = mvc.perform(get("/radio/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         JsonNode contract = objectMapper.readTree(openApi);
-        assertThat(contract.at("/servers/0/url").asString()).isEqualTo("/radio");
+        assertThat(contract.at("/servers/0/url").asString()).isEqualTo("/");
         JsonNode paths = contract.path("paths");
         assertThat(paths.at("/~1api~1radio~1play/post/responses").has("200")).isTrue();
         assertThat(paths.at("/~1api~1radio~1play/post/responses").has("401")).isTrue();
@@ -284,10 +284,21 @@ class RadioControllerTest {
         STATION_FIELDS.forEach(field -> assertThat(stationSchema.has(field)).as(field).isTrue());
         assertThat(contract.at("/components/securitySchemes/bearerAuth/scheme").asString())
                 .isEqualTo("bearer");
-        mvc.perform(get("/api/v3/api-docs.yaml")).andExpect(status().isOk());
-        mvc.perform(get("/api/swagger-ui.html")).andExpect(status().is3xxRedirection());
-        mvc.perform(get("/api/swagger-ui/index.html")).andExpect(status().isOk());
-        mvc.perform(get("/api/swagger-ui/swagger-initializer.js")).andExpect(status().isOk());
+        mvc.perform(get("/radio/v3/api-docs.yaml")).andExpect(status().isOk());
+        mvc.perform(get("/radio/swagger-ui.html")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/radio/swagger-ui.html")
+                        .header("X-Forwarded-Proto", "https")
+                        .header("X-Forwarded-Host", "example.test")
+                        .header("X-Forwarded-Port", "443"))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(header().string("Location", "/radio/swagger-ui/index.html"));
+        mvc.perform(get("/radio/swagger-ui/index.html")).andExpect(status().isOk());
+        mvc.perform(get("/radio/swagger-ui/swagger-initializer.js"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("/radio/v3/api-docs/swagger-config")));
+        mvc.perform(get("/radio/v3/api-docs/swagger-config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.url").value("/radio/v3/api-docs"));
 
         verifyNoInteractions(radioService, mpvPlayer);
     }

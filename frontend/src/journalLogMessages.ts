@@ -1,12 +1,12 @@
 export const JOURNAL_LOG_SOURCES = {
   'journal-logs': {
-    endpoint: '/api/commands/journal/button-listener',
+    endpoint: '/api/backend/journal/button-listener',
     openButton: 'TomTom Sync Log',
     title: 'Button-listener logs',
     outputAriaLabel: 'Button-listener journalregels',
   },
   'cd-rip': {
-    endpoint: '/api/commands/journal/cd-rip',
+    endpoint: '/api/backend/journal/cd-rip',
     openButton: 'CD-Rip Log',
     title: 'CD-Rip Log',
     outputAriaLabel: 'CD-Rip journalregels',

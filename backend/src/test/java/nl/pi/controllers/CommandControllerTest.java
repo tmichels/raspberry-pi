@@ -40,7 +40,7 @@ class CommandControllerTest {
 
     @Test
     void streamsJournalEventsOnlyForAuthenticatedRequests() throws Exception {
-        var path = "/api/commands/journal/button-listener";
+        var path = "/api/backend/journal/button-listener";
         assertJournalRequiresAuthentication(path);
         when(journalStreamService.streamButtonListenerLog()).thenReturn(journalEmitter());
 
@@ -51,7 +51,7 @@ class CommandControllerTest {
 
     @Test
     void streamsCdRipJournalEventsOnlyForAuthenticatedRequests() throws Exception {
-        var path = "/api/commands/journal/cd-rip";
+        var path = "/api/backend/journal/cd-rip";
         assertJournalRequiresAuthentication(path);
         when(journalStreamService.streamCdRipLog()).thenReturn(journalEmitter());
 
@@ -89,9 +89,9 @@ class CommandControllerTest {
     void returnsServiceUnavailableWhenTheStreamLimitIsReached() throws Exception {
         when(journalStreamService.streamButtonListenerLog()).thenThrow(new ResponseStatusException(SERVICE_UNAVAILABLE));
         when(journalStreamService.streamCdRipLog()).thenThrow(new ResponseStatusException(SERVICE_UNAVAILABLE));
-        mvc.perform(get("/api/commands/journal/button-listener").with(jwt()))
+        mvc.perform(get("/api/backend/journal/button-listener").with(jwt()))
                 .andExpect(status().isServiceUnavailable());
-        mvc.perform(get("/api/commands/journal/cd-rip").with(jwt()))
+        mvc.perform(get("/api/backend/journal/cd-rip").with(jwt()))
                 .andExpect(status().isServiceUnavailable());
     }
 
@@ -100,6 +100,8 @@ class CommandControllerTest {
         mvc.perform(get("/index.html").with(jwt())).andExpect(status().isNotFound());
         mvc.perform(get("/").with(jwt())).andExpect(status().isNotFound());
         mvc.perform(get("/api/commands/button-listener/journal").with(jwt())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/commands/journal/button-listener").with(jwt())).andExpect(status().isNotFound());
+        mvc.perform(get("/api/commands/journal/cd-rip").with(jwt())).andExpect(status().isNotFound());
         verifyNoInteractions(journalStreamService);
     }
 

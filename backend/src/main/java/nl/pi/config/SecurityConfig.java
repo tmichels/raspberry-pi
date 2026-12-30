@@ -17,8 +17,8 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/api/v3/api-docs", "/api/v3/api-docs.yaml",
-                                "/api/v3/api-docs/**", "/api/swagger-ui.html", "/api/swagger-ui/**").permitAll()
+                        .requestMatchers("/backend/v3/api-docs", "/backend/v3/api-docs.yaml",
+                                "/backend/v3/api-docs/**", "/backend/swagger-ui.html", "/backend/swagger-ui/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))
                 .build();

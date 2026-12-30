@@ -24,7 +24,7 @@ class OpenApiConfigTest {
 
     @Test
     void generatesTheApiContractWithoutAuthentication() throws Exception {
-        mvc.perform(get("/api/v3/api-docs"))
+        mvc.perform(get("/backend/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.paths['/api/commands/touch'].post.responses['200']").exists())
                 .andExpect(jsonPath("$.paths['/api/commands/touch'].post.requestBody"
@@ -38,19 +38,19 @@ class OpenApiConfigTest {
 
     @Test
     void servesSwaggerUiAndItsConfigurationWithoutAuthentication() throws Exception {
-        mvc.perform(get("/api/swagger-ui.html"))
+        mvc.perform(get("/backend/swagger-ui.html"))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/api/swagger-ui/index.html"));
-        mvc.perform(get("/api/swagger-ui/index.html"))
+                .andExpect(redirectedUrl("/backend/swagger-ui/index.html"));
+        mvc.perform(get("/backend/swagger-ui/index.html"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Swagger UI")));
-        mvc.perform(get("/api/swagger-ui/swagger-initializer.js"))
+        mvc.perform(get("/backend/swagger-ui/swagger-initializer.js"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("/api/v3/api-docs/swagger-config")));
-        mvc.perform(get("/api/v3/api-docs/swagger-config"))
+                .andExpect(content().string(containsString("/backend/v3/api-docs/swagger-config")));
+        mvc.perform(get("/backend/v3/api-docs/swagger-config"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.url").value("/api/v3/api-docs"));
-        mvc.perform(get("/api/v3/api-docs.yaml"))
+                .andExpect(jsonPath("$.url").value("/backend/v3/api-docs"));
+        mvc.perform(get("/backend/v3/api-docs.yaml"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("/api/commands/touch:")));
     }

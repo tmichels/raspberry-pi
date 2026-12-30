@@ -67,7 +67,7 @@ class JournalStreamIntegrationTest {
         when(process.destroyForcibly()).thenReturn(process);
         fixture.process = process;
 
-        var result = mvc.perform(get("/api/commands/journal/button-listener").with(jwt()))
+        var result = mvc.perform(get("/api/backend/journal/button-listener").with(jwt()))
                 .andExpect(status().isOk())
                 .andExpect(request().asyncStarted())
                 .andExpect(content().contentTypeCompatibleWith("text/event-stream"))

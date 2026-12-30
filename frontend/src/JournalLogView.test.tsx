@@ -100,7 +100,7 @@ describe('JournalLogView', () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe('/api/commands/journal/button-listener');
+    expect(url).toBe('/api/backend/journal/button-listener');
     expect(init.method).toBe('GET');
     expect(init.headers).toEqual({
       Accept: 'text/event-stream',

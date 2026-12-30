@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
-@RequestMapping("/api/commands")
+@RequestMapping("/api")
 @RequiredArgsConstructor
 @ApiResponses({
         @ApiResponse(responseCode = "200",
@@ -44,7 +44,7 @@ public class CommandController {
     private final CommandService commandService;
     private final JournalStreamService journalStreamService;
 
-    @PostMapping(value = "/touch", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/commands/touch", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "Maak een bestand met de huidige datum en tijd als naam",
             description = "Werkt in de ingestelde werkmap. Een bestaand bestand met dezelfde naam wordt bijgewerkt.",
             requestBody = @RequestBody(content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
@@ -53,7 +53,7 @@ public class CommandController {
         return commandService.execute(TOUCH_COMMAND);
     }
 
-    @GetMapping(value = "/journal/button-listener", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @GetMapping(value = "/backend/journal/button-listener", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Volg de journalregels van de button-listener",
             description = "Begint met de laatste 100 regels. Events heten start, line, exit of error.")
     @ApiResponses({
@@ -66,7 +66,7 @@ public class CommandController {
         return journalResponse(journalStreamService.streamButtonListenerLog());
     }
 
-    @GetMapping(value = "/journal/cd-rip", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @GetMapping(value = "/backend/journal/cd-rip", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "Volg de journalregels van cd-rip.service",
             description = "Begint met de laatste 100 regels. Events heten start, line, exit of error.")
     @ApiResponses({

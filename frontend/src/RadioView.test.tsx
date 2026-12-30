@@ -45,7 +45,7 @@ beforeEach(() => {
   radioFetch.mockReset().mockImplementation(async () => radioResponse());
   stationsFetch.mockReset().mockImplementation(async () => new Response(JSON.stringify(presets)));
   vi.stubGlobal('fetch', vi.fn<typeof fetch>((input, init) =>
-    input === '/radio/api/radio/stations' ? stationsFetch(input, init) : radioFetch(input, init),
+    input === '/api/radio/stations' ? stationsFetch(input, init) : radioFetch(input, init),
   ));
 });
 
@@ -67,7 +67,7 @@ describe('RadioView', () => {
     await screen.findByRole('button', { name: 'NPO Radio 1' });
     expect(radioFetch).toHaveBeenCalledTimes(1);
     expect(stationsFetch).toHaveBeenCalledTimes(1);
-    expect(radioFetch).toHaveBeenCalledWith('/radio/api/radio/status', {
+    expect(radioFetch).toHaveBeenCalledWith('/api/radio/status', {
       method: 'GET',
       headers: {
         Accept: 'application/json',
@@ -75,7 +75,7 @@ describe('RadioView', () => {
       },
       signal: expect.any(AbortSignal),
     });
-    expect(stationsFetch).toHaveBeenCalledWith('/radio/api/radio/stations', {
+    expect(stationsFetch).toHaveBeenCalledWith('/api/radio/stations', {
       method: 'GET',
       headers: {
         Accept: 'application/json',
@@ -144,7 +144,7 @@ describe('RadioView', () => {
     expect(screen.getByRole('button', { name: RADIO_MESSAGES.stopButton }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('button', { name: RADIO_MESSAGES.statusButton }).hasAttribute('disabled')).toBe(true);
     await waitFor(() => expect(radioFetch).toHaveBeenCalledTimes(2));
-    expect(radioFetch.mock.calls[1][0]).toBe('/radio/api/radio/play');
+    expect(radioFetch.mock.calls[1][0]).toBe('/api/radio/play');
     const playRequest = radioFetch.mock.calls[1][1];
     expect(playRequest?.method).toBe('POST');
     expect(Object.hasOwn(playRequest ?? {}, 'body')).toBe(false);
@@ -219,7 +219,7 @@ describe('RadioView', () => {
     expect(screen.getByRole('button', { name: RADIO_MESSAGES.playButton }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('status').textContent).toContain(RADIO_MESSAGES.statusStationLoading);
     await waitFor(() => expect(radioFetch).toHaveBeenCalledTimes(2));
-    expect(radioFetch).toHaveBeenLastCalledWith('/radio/api/radio/play-url', {
+    expect(radioFetch).toHaveBeenLastCalledWith('/api/radio/play-url', {
       method: 'POST',
       headers: {
         Accept: 'application/json',

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAccessToken } from './auth';
 import { RADIO_MESSAGES } from './radioMessages';
 
-const RADIO_ENDPOINT = '/radio/api/radio';
+const RADIO_ENDPOINT = '/api/radio';
 
 type RadioState = 'STOPPED' | 'LOADING' | 'PLAYING';
 type RadioAction = 'play' | 'play-url' | 'stop' | 'status';

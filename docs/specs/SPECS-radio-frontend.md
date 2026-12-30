@@ -73,9 +73,9 @@ frontend-nginx hoeft hiervoor niets te proxyen.
 
 | Actie | Request | Succes |
 |---|---|---|
-| Play | `POST /radio/api/radio/play` | `200` met `RadioStatus` |
-| Stop | `POST /radio/api/radio/stop` | `204` zonder body |
-| Status | `GET /radio/api/radio/status` | `200` met `RadioStatus` |
+| Play | `POST /api/radio/play` | `200` met `RadioStatus` |
+| Stop | `POST /api/radio/stop` | `204` zonder body |
+| Status | `GET /api/radio/status` | `200` met `RadioStatus` |
 
 Elke request krijgt `Authorization: Bearer <access token>`; vraag het token
 per request op via de bestaande `getAccessToken()` uit `src/auth.ts`.

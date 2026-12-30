@@ -10,15 +10,17 @@ de proxy controleert.
 |-----------------------------------|------------------------------|
 | `https://thomasmichels.nl`     | Frontend op `127.0.0.1:8081` |
 | `https://login.thomasmichels.nl`  | Keycloak op `127.0.0.1:9000` |
-| `https://thomasmichels.nl/radio/` | Radio-app op `127.0.0.1:8082` |
+| `https://thomasmichels.nl/api/radio/` en `/radio/swagger-ui.html` | Radio-app op `127.0.0.1:8082` |
+| `https://thomasmichels.nl/backend/swagger-ui.html` | Backend via frontend op `127.0.0.1:8081` |
 | `https://thomasmichels.nl/stream/` | Navidrome op `127.0.0.1:4533` |
 | `https://thomasmichels.nl/denon/` | myMPD op `127.0.0.1:6681` |
 | `https://thomasmichels.nl/gitlab/` | GitLab op `127.0.0.1:8929` |
 | `thomasmichels.nl:2222` (SSH) | GitLab-SSH op `127.0.0.1:2223` |
 
 Nginx stuurt HTTP-verzoeken met status 308 door naar HTTPS op hetzelfde domein.
-`/stream` wordt doorgestuurd naar `/stream/`. De backend wordt
-via de frontend gebruikt en heeft geen proxyroute.
+`/stream` wordt doorgestuurd naar `/stream/`. De paden `/radio/` (documentatie)
+en `/api/radio/` (API) gaan rechtstreeks naar de radio-app. De frontend-proxy
+stuurt `/backend/` (documentatie) en de overige `/api/`-paden naar de backend.
 HTTP/2 is voor beide HTTPS-domeinen ingeschakeld, zodat browsers een
 verbinding tussen deze domeinen kunnen hergebruiken.
 De route `/denon/` is beperkt tot localhost en `192.168.178.0/24`; zie de
@@ -151,7 +153,8 @@ curl -I http://pi.thomasmichels.nl
 curl -I http://login.thomasmichels.nl
 curl -I https://pi.thomasmichels.nl
 curl -I https://login.thomasmichels.nl
-curl -I https://thomasmichels.nl/radio/api/swagger-ui.html
+curl -I https://thomasmichels.nl/radio/swagger-ui.html
+curl -I https://thomasmichels.nl/backend/swagger-ui.html
 curl -I http://thomasmichels.nl/stream
 curl -I https://thomasmichels.nl/stream
 curl -I https://thomasmichels.nl/stream/

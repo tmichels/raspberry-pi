@@ -3,7 +3,7 @@
 ## Doel en scope
 
 Dit document beschrijft de infrastructuurwijzigingen die nodig zijn om de SSE-stream
-`GET /api/commands/journal/button-listener` betrouwbaar te laten werken. De
+`GET /api/backend/journal/button-listener` betrouwbaar te laten werken. De
 frontend-functionaliteit staat in `SPECS-journallogs.md`. Er zijn geen
 backend-codewijzigingen nodig.
 
@@ -26,7 +26,7 @@ Beide nginx-instanties moeten de stream ongebufferd doorgeven.
   iedere open logstream gebruikt er één.
 - Behoud `proxy_pass`, `proxy_buffering off;` en de bestaande
   `proxy_set_header`-regels (`Host`, `X-Forwarded-Proto`, `X-Forwarded-For`) in
-  `location = /api/commands/journal/button-listener`.
+  `location ~ ^/api/backend/journal/(button-listener|cd-rip)$`.
 - Zet in dezelfde location `proxy_http_version 1.1;`,
   `proxy_set_header Connection "";` en `proxy_read_timeout` op een waarde ruim
   boven het heartbeat-interval (nu 5 seconden), bijvoorbeeld `1h`.
@@ -35,7 +35,7 @@ Beide nginx-instanties moeten de stream ongebufferd doorgeven.
 
 ### Host-proxy naar pi-frontend en pi-backend (`frontend/nginx.conf.template`)
 
-- Voeg een aparte `location = /api/commands/journal/button-listener` toe vóór
+- Voeg een aparte `location ~ ^/api/backend/journal/(button-listener|cd-rip)$` toe vóór
   `location /api/`, met:
   - `proxy_pass ${BACKEND_URL};`
   - `proxy_http_version 1.1;`

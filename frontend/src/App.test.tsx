@@ -68,8 +68,8 @@ describe('Raspberry Pi bediening', () => {
   });
 
   it.each([
-    { button: 'TomTom Sync Log', title: 'Button-listener logs', endpoint: '/api/commands/journal/button-listener' },
-    { button: 'CD-Rip Log', title: 'CD-Rip Log', endpoint: '/api/commands/journal/cd-rip' },
+    { button: 'TomTom Sync Log', title: 'Button-listener logs', endpoint: '/api/backend/journal/button-listener' },
+    { button: 'CD-Rip Log', title: 'CD-Rip Log', endpoint: '/api/backend/journal/cd-rip' },
   ])('opens $button, streams the right journal and restores focus on back', async ({ button, title, endpoint }) => {
     const pushStateSpy = vi.spyOn(window.history, 'pushState');
     const backSpy = vi.spyOn(window.history, 'back');
@@ -109,7 +109,7 @@ describe('Raspberry Pi bediening', () => {
 
   it('opens Radio as an in-app history view and restores focus after browser back', async () => {
     vi.mocked(fetch).mockImplementation(async (input) =>
-      new Response(JSON.stringify(input === '/radio/api/radio/stations'
+      new Response(JSON.stringify(input === '/api/radio/stations'
         ? []
         : { state: 'STOPPED', station: null, title: null }), {
         status: 200,

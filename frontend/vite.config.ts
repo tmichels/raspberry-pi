@@ -7,7 +7,12 @@ export default defineConfig(({ mode }) => {
     BACKEND_URL = 'http://127.0.0.1:8080',
     RADIO_URL = 'http://127.0.0.1:8082',
   } = loadEnv(mode, process.cwd(), '');
-  const proxy = { '/api': BACKEND_URL, '/radio': RADIO_URL };
+  const proxy = {
+    '^/api/radio(/|$)': RADIO_URL,
+    '^/radio/(v3/api-docs|swagger-ui)': RADIO_URL,
+    '^/backend/(v3/api-docs|swagger-ui)': BACKEND_URL,
+    '/api': BACKEND_URL,
+  };
 
   return {
     plugins: [react()],

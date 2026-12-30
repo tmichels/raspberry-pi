@@ -50,7 +50,7 @@ vallen buiten deze scope. Er zijn geen backend-API-wijzigingen nodig.
 Gebruik het bestaande endpoint op dezelfde origin:
 
 ```http
-GET /api/commands/journal/button-listener
+GET /api/backend/journal/button-listener
 Accept: text/event-stream
 Authorization: Bearer <access token>
 ```

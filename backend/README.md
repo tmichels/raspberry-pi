@@ -46,8 +46,8 @@ daarna nieuwe regels via SSE:
 
 | Endpoint | Journalfilter |
 | --- | --- |
-| `GET /api/commands/journal/button-listener` | `_SYSTEMD_USER_UNIT=button-listener.service _UID=1000` (TomTom Sync Log) |
-| `GET /api/commands/journal/cd-rip` | `_SYSTEMD_UNIT=cd-rip.service` (systeemservice op de Pi) |
+| `GET /api/backend/journal/button-listener` | `_SYSTEMD_USER_UNIT=button-listener.service _UID=1000` (TomTom Sync Log) |
+| `GET /api/backend/journal/cd-rip` | `_SYSTEMD_UNIT=cd-rip.service` (systeemservice op de Pi) |
 
 De endpoints gebruiken `journalctl --no-pager -n 100 -f`. Het
 directoryargument wordt alleen toegevoegd als `PI_JOURNAL_DIRECTORY` is
@@ -57,6 +57,6 @@ delen een limiet van vier gelijktijdige streams; daarna volgt HTTP 503.
 
 ## Actie en API
 
-Zie [Swagger UI](https://pi.thomasmichels.nl/api/swagger-ui.html) en de gegenereerde [OpenAPI-specificatie](https://pi.thomasmichels.nl/api/v3/api-docs).
+Zie [Swagger UI](https://thomasmichels.nl/backend/swagger-ui.html) en de gegenereerde [OpenAPI-specificatie](https://thomasmichels.nl/backend/v3/api-docs).
 Beide zijn zonder login bereikbaar; voor het uitvoeren van acties is een
 bearer access token nodig via **Authorize**.

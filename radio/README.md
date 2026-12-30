@@ -2,10 +2,11 @@
 
 De radio-applicatie zoekt een station via Radio Browser en speelt de stream
 af met mpv op de Pi. De API vereist een Keycloak bearer-token. Voor endpoints,
-velden en responses, zie de [Swagger UI](http://localhost:8082/radio/api/swagger-ui.html).
+velden en responses, zie de [Swagger UI](http://localhost:8082/radio/swagger-ui.html).
 De documentatie is publiek; voor API-aanroepen is een geldig token vereist.
-Via de HTTPS-proxy is de applicatie beschikbaar onder
-`https://thomasmichels.nl/radio/`.
+Via de HTTPS-proxy is de API beschikbaar onder
+`https://thomasmichels.nl/api/radio/` en de documentatie onder
+`https://thomasmichels.nl/radio/swagger-ui.html`.
 
 ## Installeren en starten
 
@@ -82,7 +83,7 @@ omgevingsvariabelen worden overschreven:
 ## Geconfigureerde radiostations
 
 `GET /api/radio/stations` geeft een JSON-lijst met per station precies `name`
-en `url`. Met het contextpad is de URL `/radio/api/radio/stations`.
+en `url`.
 Ook dit endpoint vereist een geldig bearer-token. Voorbeeldresponse:
 
 ```json
@@ -107,12 +108,12 @@ radio:
 
 ## Een stream-URL afspelen
 
-`POST /radio/api/radio/play-url` speelt de aangeleverde stream direct af,
+`POST /api/radio/play-url` speelt de aangeleverde stream direct af,
 zonder Radio Browser. Het endpoint vereist een geldig bearer-token en een
 JSON-body (`Content-Type: application/json`):
 
 ```sh
-curl -X POST http://localhost:8082/radio/api/radio/play-url \
+curl -X POST http://localhost:8082/api/radio/play-url \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"url":"https://icecast.omroep.nl/radio1-bb-mp3"}'

@@ -245,8 +245,8 @@ Radio Browser levert zelf geen officieel OpenAPI-contract voor deze API.
 ## REST-API
 
 Alle endpoints staan onder `/api/radio` en vereisen een Keycloak bearer
-access token. Swagger UI (`/api/swagger-ui.html`) en de OpenAPI-specificatie
-(`/api/v3/api-docs`) zijn zonder login bereikbaar, net als in de backend.
+access token. Swagger UI (`/radio/swagger-ui.html`) en de OpenAPI-specificatie
+(`/radio/v3/api-docs`) zijn zonder login bereikbaar.
 
 ### `POST /api/radio/play`
 
