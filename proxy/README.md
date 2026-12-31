@@ -71,7 +71,7 @@ dig @1.1.1.1 TXT _acme-challenge.thomasmichels.nl +short
 
 Controleer na succes met `sudo certbot certificates` waar Certbot het
 certificaat heeft opgeslagen. De commando's hieronder gaan uit van
-`/etc/letsencrypt/live/pi.thomasmichels.nl`. De domeinnamen van het
+`/etc/letsencrypt/live/login.thomasmichels.nl`. De domeinnamen van het
 certificaat worden openbaar vastgelegd in Certificate Transparency-logs; de Pi
 wordt daardoor niet publiek bereikbaar.
 
@@ -99,18 +99,16 @@ privésleutel blijft alleen voor die gebruiker leesbaar:
 mkdir -p ~/.local/share/pi-proxy/certs
 chmod 700 ~/.local/share/pi-proxy/certs
 sudo install -o thomas -g thomas -m 0644 \
-  /etc/letsencrypt/live/pi.thomasmichels.nl/fullchain.pem \
+  /etc/letsencrypt/live/login.thomasmichels.nl/fullchain.pem \
   ~/.local/share/pi-proxy/certs/
 sudo install -o thomas -g thomas -m 0600 \
-  /etc/letsencrypt/live/pi.thomasmichels.nl/privkey.pem \
+  /etc/letsencrypt/live/login.thomasmichels.nl/privkey.pem \
   ~/.local/share/pi-proxy/certs/
 ```
 
-Kopieer de bestanden, verplaats ze niet: Certbot heeft ze in
-`/etc/letsencrypt` nodig. `install` kopieert de inhoud van de bestanden in
-`live`, en zet direct de juiste eigenaar
-en rechten. Gebruik `PROXY_CERT_DIRECTORY` in `compose.yaml` als je een andere
-map wilt.
+`install` kopieert de inhoud van de bestanden in
+`live` naar ~/.local/share/pi-proxy/certs/ en zet direct de juiste eigenaar
+en rechten. Vanaf hier worden de certificaten in nginx container gemount in het compose bestand.
 
 ## Nginx controleren en starten
 
