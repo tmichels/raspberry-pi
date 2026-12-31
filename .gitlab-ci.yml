@@ -3,6 +3,7 @@ include:
 
 stages:
   - test
+  - push-registry
   - renovate
 
 .maven:test:
@@ -20,6 +21,20 @@ stages:
       --workdir /workspace
       docker.io/library/maven:3-eclipse-temurin-27
       mvn -B -ntp clean test
+
+module:changed:
+  stage: push-registry
+  tags:
+    - pi-shell
+#  rules:
+#    - changes:
+#        - backend/**/*
+#        - frontend/**/*
+#        - proxy/**/*
+#        - radio/**/*
+  script:
+    - echo "Er zijn wijzigingen in module $MODULE."
+    - pwd
 
 renovate:
   stage: renovate
