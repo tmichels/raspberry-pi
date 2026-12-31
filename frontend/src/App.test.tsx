@@ -40,7 +40,7 @@ describe('Raspberry Pi bediening', () => {
     expect(screen.getByRole('button', { name: 'Uitloggen' })).toBeDefined();
     expect(within(screen.getByRole('region', { name: 'Muziek' })).getAllByRole('link')).toHaveLength(2);
     const system = within(screen.getByRole('region', { name: 'Systeem' }));
-    expect(system.getByRole('link', { name: 'GitLab' }).getAttribute('href')).toBe('https://thomasmichels.nl/gitlab/thomas/raspberry-pi');
+    expect(system.getByRole('link', { name: 'GitLab' }).getAttribute('href')).toBe('https://gitlab.thomasmichels.nl/thomas/raspberry-pi');
     expect(system.getByRole('button', { name: 'TomTom Sync Log' })).toBeDefined();
     expect(system.getByRole('button', { name: 'CD-Rip Log' })).toBeDefined();
     const account = within(screen.getByRole('region', { name: 'Account' }));

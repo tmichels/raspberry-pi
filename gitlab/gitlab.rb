@@ -1,4 +1,4 @@
-external_url 'https://thomasmichels.nl/gitlab'
+external_url 'https://gitlab.thomasmichels.nl'
 registry_external_url 'https://registry.thomasmichels.nl'
 
 letsencrypt['enable'] = false
@@ -34,7 +34,7 @@ gitlab_rails['omniauth_providers'] = [
       client_options: {
         identifier: 'gitlab',
         secret: oidc_client_secret,
-        redirect_uri: 'https://thomasmichels.nl/gitlab/users/auth/openid_connect/callback'
+        redirect_uri: 'https://gitlab.thomasmichels.nl/users/auth/openid_connect/callback'
       }
     }
   }

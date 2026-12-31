@@ -86,7 +86,7 @@ export default function App() {
       <section className="home-section" aria-labelledby="system-heading">
         <h2 id="system-heading">Systeem</h2>
         <div className="home-actions">
-          <a className="home-link" href="https://thomasmichels.nl/gitlab/thomas/raspberry-pi"><span>GitLab</span><img className="home-icon" src="/icons/gitlab.svg" alt="" aria-hidden="true" /></a>
+          <a className="home-link" href="https://gitlab.thomasmichels.nl/thomas/raspberry-pi"><span>GitLab</span><img className="home-icon" src="/icons/gitlab.svg" alt="" aria-hidden="true" /></a>
           <button ref={logButtonRef} type="button" onClick={() => handleOpenView('journal-logs')}>
             <span>{JOURNAL_LOG_SOURCES['journal-logs'].openButton}</span>
             <img className="home-icon" src="/icons/tomtom-sync-log.svg" alt="" aria-hidden="true" />

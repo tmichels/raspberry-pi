@@ -6,27 +6,27 @@ en Keycloak worden afzonderlijk ingericht: volg daarvoor de
 [Keycloak](../keycloak/README.md)- en [Navidrome](../navidrome/README.md)-handleidingen. Start die services voordat je
 de proxy controleert.
 
-| HTTPS-adres                       | Nginx-bestemming op de Pi    |
-|-----------------------------------|------------------------------|
-| `https://thomasmichels.nl`     | Frontend op `127.0.0.1:8081` |
-| `https://login.thomasmichels.nl`  | Keycloak op `127.0.0.1:9000` |
+| HTTPS-adres | Nginx-bestemming op de Pi |
+|---|---|
+| `https://thomasmichels.nl` | Frontend op `127.0.0.1:8081` |
+| `https://login.thomasmichels.nl` | Keycloak op `127.0.0.1:9000` |
 | `https://thomasmichels.nl/api/radio/` en `/radio/swagger-ui.html` | Radio-app op `127.0.0.1:8082` |
 | `https://thomasmichels.nl/backend/swagger-ui.html` | Backend via frontend op `127.0.0.1:8081` |
 | `https://thomasmichels.nl/stream/` | Navidrome op `127.0.0.1:4533` |
 | `https://thomasmichels.nl/denon/` | myMPD op `127.0.0.1:6681` |
-| `https://thomasmichels.nl/gitlab/` | GitLab op `127.0.0.1:8929` |
+| `https://gitlab.thomasmichels.nl` | GitLab op `127.0.0.1:8929` |
 | `https://registry.thomasmichels.nl` | GitLab Container Registry op `127.0.0.1:5050` |
-| `thomasmichels.nl:2222` (SSH) | GitLab-SSH op `127.0.0.1:2223` |
+| `gitlab.thomasmichels.nl:2222` (SSH) | GitLab-SSH op `127.0.0.1:2223` |
 
 Nginx stuurt HTTP-verzoeken met status 308 door naar HTTPS op hetzelfde domein.
 `/stream` wordt doorgestuurd naar `/stream/`. De paden `/radio/` (documentatie)
 en `/api/radio/` (API) gaan rechtstreeks naar de radio-app. De frontend-proxy
 stuurt `/backend/` (documentatie) en de overige `/api/`-paden naar de backend.
-HTTP/2 is voor beide HTTPS-domeinen ingeschakeld, zodat browsers een
-verbinding tussen deze domeinen kunnen hergebruiken.
+HTTP/2 is ingeschakeld op de HTTPS-servers.
 De route `/denon/` is beperkt tot localhost en `192.168.178.0/24`; zie de
 [MPD-handleiding](../mympd/README.md) voor de installatie.
-De route `/gitlab/` en GitLab-SSH op poort 2222 hebben dezelfde netwerkbeperking; zie de
+GitLab en GitLab-SSH op poort 2222 zijn beperkt tot localhost en
+`192.168.178.0/24`; zie de
 [GitLab-handleiding](../gitlab/README.md) voor de inrichting.
 
 ## Namen en certificaat
@@ -45,6 +45,7 @@ sudo certbot certonly \
   --manual \
   --preferred-challenges dns \
   -d login.thomasmichels.nl \
+  -d gitlab.thomasmichels.nl \
   -d registry.thomasmichels.nl \
   -d thomasmichels.nl
 ```
@@ -55,6 +56,7 @@ domeinen gebruiken we Cloudflare:
 | Naam in Cloudflare       | Volledige recordnaam                       |
 |--------------------------|--------------------------------------------|
 | `_acme-challenge.login`  | `_acme-challenge.login.thomasmichels.nl`   |
+| `_acme-challenge.gitlab` | `_acme-challenge.gitlab.thomasmichels.nl`  |
 | `_acme-challenge.registry` | `_acme-challenge.registry.thomasmichels.nl` |
 | `_acme-challenge`        | `_acme-challenge.thomasmichels.nl`         |
 
@@ -62,6 +64,7 @@ Bevestig een controle pas in Certbot nadat de waarde publiek zichtbaar is:
 
 ```sh
 dig @1.1.1.1 TXT _acme-challenge.login.thomasmichels.nl +short
+dig @1.1.1.1 TXT _acme-challenge.gitlab.thomasmichels.nl +short
 dig @1.1.1.1 TXT _acme-challenge.registry.thomasmichels.nl +short
 dig @1.1.1.1 TXT _acme-challenge.thomasmichels.nl +short
 ```
@@ -157,6 +160,8 @@ HTTPS-adressen bereikbaar zijn:
 ```sh
 curl -I http://login.thomasmichels.nl
 curl -I https://login.thomasmichels.nl
+curl -I http://gitlab.thomasmichels.nl
+curl -I https://gitlab.thomasmichels.nl
 curl -I https://thomasmichels.nl/radio/swagger-ui.html
 curl -I https://thomasmichels.nl/backend/swagger-ui.html
 curl -I http://thomasmichels.nl/stream

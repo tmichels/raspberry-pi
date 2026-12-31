@@ -1,15 +1,13 @@
 # GitLab
 
-Git werkt via HTTPS en via SSH op poort `2222`. De proxy staat beide alleen
-toe vanaf localhost en `192.168.178.0/24`.
-De relatieve URL `/gitlab` heeft volgens GitLab de status beta.
-
-- [ ] Test `/gitlab/` en evt verhuizen naar `https://gitlab.thomasmichels.nl/` om het beta-subpad te vermijden.
+GitLab is bereikbaar op `https://gitlab.thomasmichels.nl`. Git werkt ook via
+SSH op poort `2222`. De proxy staat beide alleen toe vanaf localhost en
+`192.168.178.0/24`.
 
 ## Container Registry
 
 De Container Registry is bereikbaar op `https://registry.thomasmichels.nl` en
-heeft een eigen hostname omdat GitLab onder `/gitlab` draait. Voeg
+heeft een eigen hostname. Voeg
 `registry.thomasmichels.nl` toe aan de lokale DNS die naar de Pi verwijst en
 aan het TLS-certificaat; zie de [proxyhandleiding](../proxy/README.md#namen-en-certificaat).
 
@@ -24,7 +22,7 @@ podman push registry.thomasmichels.nl/groep/mijn-project:latest
 
 ## Keycloak instellen
 
-Maak in Keycloak een Gitlab client:
+Configureer de GitLab-client in Keycloak:
 
 | Instelling | Waarde |
 |------------|--------|
@@ -34,7 +32,7 @@ Maak in Keycloak een Gitlab client:
 | Standard flow | On |
 | Implicit flow | Off |
 | Direct access grants | Off |
-| Valid redirect URIs | `https://thomasmichels.nl/gitlab/users/auth/openid_connect/callback` |
+| Valid redirect URIs | `https://gitlab.thomasmichels.nl/users/auth/openid_connect/callback` |
 
 GitLab maakt
 bij de eerste Keycloak-aanmelding automatisch een eigen account aan voor iedere
@@ -62,12 +60,12 @@ Als beheerder inloggen met tijdelijk wachtwoord uit logging en `podman exec gitl
 ## Pushen via SSH
 
 ```sh
-git remote set-url pi ssh://git@thomasmichels.nl:2222/thomas/raspberry-pi.git
-ssh -T -p 2222 git@thomasmichels.nl #test verbinding
+git remote set-url pi ssh://git@gitlab.thomasmichels.nl:2222/thomas/raspberry-pi.git
+ssh -T -p 2222 git@gitlab.thomasmichels.nl #test verbinding
 ```
 
-De SSH-URL bevat geen `/gitlab`. De host keys van GitLab staan in
-`gitlab/config/` en blijven behouden na een herstart.
+De host keys van GitLab staan in `gitlab/config/` en blijven behouden na een
+herstart.
 
 ## Gegevens en onderhoud
 

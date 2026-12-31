@@ -86,7 +86,7 @@ services:
     image: docker.io/gitlab/gitlab-ce:19.7.0-ce.0
     container_name: gitlab
     restart: unless-stopped
-    hostname: thomasmichels.nl
+    hostname: gitlab.thomasmichels.nl
     shm_size: 256m
     ports:
       - "127.0.0.1:8929:80"
